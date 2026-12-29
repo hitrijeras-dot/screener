@@ -1,0 +1,21 @@
+# Sweep CISD (29. 12. 2026)
+
+Juretov setup: zaprta **1h sveča vzame vrh/dno prejšnje 1h sveče in zapre nazaj noter** (sweep), nato na nižjem okviru (5m/15m/1m) čaka **CISD** in vstopi z limitom na povratek.
+
+## Pravila (enaka v aplikaciji `sweep-cisd/` med `/*SC-CORE*/` in `/*SC-CORE-END*/` in v TV indikatorju `sweep_cisd.pine`)
+- SHORT: P zelena, C rdeča, C.high > P.high, C.close med P.open in P.close (in nad P.low). LONG zrcalno.
+- Ekstrem = najvišji (najnižji) high (low) nižjega okvira v sveči C.
+- CISD = odpiralna cena zadnjega vala v smeri sweepa (zadnja sveča v smeri na/pred ekstremom, nazaj dokler so prejšnje iste barve).
+- Potrjen, ko sveča nižjega okvira zapre čez CISD (short: pod).
+- Stop = ekstrem ± 0,1 %. Cilj = odpiralna cena P. Limit velja 2 uri po zaprtju C.
+- Statusi v aplikaciji: čaka CISD, CISD potrjen – čaka limit, limit zadet – v trejdu, cilj dosežen, stop, cilj brez povratka, poteklo, neveljavno.
+
+## Backtest (29. 12. 2026, 30 dni, top 40 Bybit perpov, 5m, tveganje 50 $ na 10.000 $)
+- Vsi setupi: 1619 trejdov, 46,8 % zadetih, −10.683 $. R ≥ 1: −3.173 $. R ≥ 1,5: −1.051 $. R ≥ 3: +22 $.
+- Brez provizij je R ≥ 1,5 s stopom ≥ 0,3 % +1.539 $ – provizije (ozki stopi = velike pozicije) pojejo rob.
+- Zaključek: sam po sebi ni dovolj; naslednji koraki – filter višjega okvira, sweep pomembnih nivojev, min. stop 0,4–0,5 %, cilj 2R.
+
+## Aplikacija `sweep-cisd/`
+- Samostojna PWA, barve kot Juretove TV sveče (ozadje #b8b8b8, gor #00fff6, dol bela, črni robovi).
+- Seznam (smer, status, R, RSI 1h ob zaprtju C, RSI 5m zdaj), graf (Lightweight Charts 4.1.3, lokalno) z likvidnostjo, sweepom, CISD, ciljem, stopom + RSI panel, kartica z načrtom.
+- Samodejni sken 20 s po zaprtju vsake 1h sveče in vsakih 5 min.

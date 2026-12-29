@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#b8b8b8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sweep CISD">
+<title>Sweep CISD</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="lightweight-charts.js"></script>
+<style>
+:root{
+  /* Barve kot Juretove sveče na TradingView: sivo ozadje, cyan gor, bela dol, črni robovi */
+  --bg:#b8b8b8; --panel:#c9c9c9; --panel2:#d6d6d6; --ink:#000; --muted:#333; --line:#9a9a9a;
+  --up:#00fff6; --dn:#ffffff; --edge:#000;
+  --liq:#c400d6; --cisd:#e06a00; --tgt:#007a2e; --stop:#d10000; --sweep:#0050ff;
+  --body:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --mono:ui-monospace,"SF Mono",Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0} html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,select,input{font:inherit;color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 14px;border-bottom:2px solid var(--edge);background:var(--panel)}
+header h1{font-size:20px;margin:0;display:flex;align-items:center;gap:8px}
+.logo{display:inline-flex;gap:3px;align-items:flex-end}
+.logo i{display:block;width:9px;border:2px solid var(--edge)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl label{display:flex;gap:6px;align-items:center;font-size:14px}
+select,.btn{min-height:40px;padding:6px 10px;border:2px solid var(--edge);border-radius:8px;background:var(--panel2);cursor:pointer}
+.btn.main{background:var(--up);font-weight:700}
+.btn:focus-visible,select:focus-visible{outline:3px solid var(--sweep);outline-offset:2px}
+#clock{font-family:var(--mono);font-size:14px;margin-left:auto}
+#status{font-size:13px;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:0;height:calc(100% - 64px)}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"><i style="height:22px;background:var(--up)"></i><i style="height:12px;background:var(--dn)"></i></span>Sweep CISD</h1>
+  <div class="ctrl">
+    <label>Smer <select id="fDir"><option value="0">vse</option><option value="1">short</option><option value="-1">long</option></select></label>
+    <label>Min R <select id="fRR"><option value="0">vse</option><option value="1" selected>1</option><option value="1.5">1,5</option><option value="2">2</option></select></label>
+    <label>Status <select id="fSt"><option value="all">vsi</option><option value="live" selected>še aktualni</option><option value="conf">samo CISD potrjen</option></select></label>
+    <label>Ure nazaj <select id="fH"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="6">6</option></select></label>
+    <button class="btn main" id="scanBtn">Skeniraj</button>
+  </div>
+  <span id="clock"></span>
+</header>
+
+<style>
+#list{border-right:2px solid var(--edge);overflow:auto;background:var(--panel)}
+#list table{width:100%;border-collapse:collapse;font-size:14px}
+#list th{position:sticky;top:0;background:var(--panel2);text-align:left;padding:7px 6px;border-bottom:2px solid var(--edge);font-size:12px}
+#list td{padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+#list tr.row{cursor:pointer}
+#list tr.row:hover{background:var(--panel2)}
+#list tr.sel{background:#e8e8e8;outline:2px solid var(--edge);outline-offset:-2px}
+.dir{display:inline-block;min-width:52px;text-align:center;font-weight:700;border:2px solid var(--edge);border-radius:6px;padding:0 4px}
+.dir.s{background:var(--dn)} .dir.l{background:var(--up)}
+.st{font-size:13px}
+.empty{padding:18px;color:var(--muted)}
+.rsiv{font-family:var(--mono)}
+.hot{font-weight:700}
+</style>
+<main>
+<section id="list"><div class="empty" id="listMsg">Pritisni »Skeniraj« ali počakaj, da se sken zažene sam.</div><table id="tbl" hidden>
+<thead><tr><th>Kovanec</th><th>Smer</th><th>Status</th><th>R</th><th>RSI 1h</th><th>RSI 5m</th><th>Sveča</th></tr></thead><tbody id="tb"></tbody></table></section>
+
+<style>
+#right{display:flex;flex-direction:column;overflow:auto}
+#chartHead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+#chartHead h2{margin:0;font-size:22px}
+#tfs{display:flex;gap:6px}
+#tfs button{min-width:48px}
+#tfs button.on{background:var(--edge);color:#fff}
+#chart{height:58vh;min-height:340px;position:relative}
+#rsi{height:120px;border-top:1px solid var(--line)}
+#ph{padding:40px 16px;color:var(--muted)}
+#plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:12px}
+.card{background:var(--panel);border:2px solid var(--edge);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font-size:15px}
+.lv{display:grid;grid-template-columns:14px 92px minmax(0,1fr);gap:6px;align-items:start;padding:4px 0;border-bottom:1px solid var(--line)}
+.lv:last-child{border-bottom:0}
+.sw{width:14px;height:4px;margin-top:9px;border-radius:2px}
+.lv b{font-family:var(--mono)}
+.lv span{font-size:13.5px}
+ol{margin:0;padding-left:20px} ol li{margin:3px 0}
+.note{font-size:12.5px;color:var(--muted);padding:0 12px 14px}
+a{color:#00239c}
+</style>
+<section id="right">
+  <div id="chartHead"><h2 id="cTitle">Graf</h2><div id="tfs"><button class="btn" data-tf="1">1m</button><button class="btn on" data-tf="5">5m</button><button class="btn" data-tf="15">15m</button></div><span id="cInfo" class="st"></span><a id="tvLink" href="#" target="_blank" rel="noopener" hidden>Odpri na TradingView</a></div>
+  <div id="chart"><div id="ph">Klikni kovanec na seznamu – pokažem 1h sweep, CISD, cilj in stop.</div></div>
+  <div id="rsi"></div>
+  <div id="plan"></div>
+  <div class="note">Podatki: javni Bybit API (USDT perp, promet nad 3 M$, brez delnic). Čas po našem. Logika je enaka kot TradingView indikator »Sweep CISD [Jure]«. Ni finančni nasvet.</div>
+</section>
+</main>
+
+<script>
+{
+const API='https://api.bybit.com/v5/market/';
+const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
+const H1=3600000, TZ=-new Date().getTimezoneOffset()*60; // sekunde za prikaz po našem
+const $=id=>document.getElementById(id);
+const st={rows:[],sel:null,tf:'5'};
+const fmt=(v,ref)=>{ref=ref||v;const d=ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7;return (+v).toFixed(d)};
+const hm=ms=>{const d=new Date(ms);return d.toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'})};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function kl(sym,iv,opt={}){let u=`${API}kline?category=linear&symbol=${sym}&interval=${iv}&limit=${opt.limit||200}`;if(opt.start)u+=`&start=${opt.start}`;
+  const j=await fetch(u).then(r=>r.json());return (j.result&&j.result.list||[]).map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4]]).reverse();}
+
+/*SC-CORE* — enako kot TradingView indikator claude-notes/sweep-cisd/sweep_cisd.pine */
+function isSweep(P,C,d){
+  if(d===1) return C[2]>P[2]&&C[4]<P[2]&&C[4]>P[3]&&P[4]>P[1]&&C[4]<C[1]&&C[4]<P[4]&&C[4]>P[1];
+  return C[3]<P[3]&&C[4]>P[3]&&C[4]<P[2]&&P[4]<P[1]&&C[4]>C[1]&&C[4]>P[4]&&C[4]<P[1];
+}
+// b = sveče nižjega okvira [t,o,h,l,c] naraščajoče; vrne nivoje in status setupa
+function setup(b,P,C,d,now){
+  const i0=b.findIndex(x=>x[0]>=C[0]); if(i0<0) return null;
+  let i1=i0; while(i1+1<b.length&&b[i1+1][0]<C[0]+H1) i1++;
+  let ei=i0; for(let i=i0;i<=i1;i++){if(d===1?b[i][2]>b[ei][2]:b[i][3]<b[ei][3]) ei=i;}
+  const same=i=>d===1?b[i][4]>b[i][1]:b[i][4]<b[i][1];
+  let j=ei,g=0; while(j>0&&!same(j)&&g<40){j--;g++} let g2=0; while(j>0&&same(j-1)&&g2<60){j--;g2++}
+  const cisd=b[j][1], ext=d===1?b[ei][2]:b[ei][3], stop=d===1?ext*1.001:ext*0.999, tgt=P[1];
+  if(d===1?!(cisd<stop&&tgt<cisd):!(cisd>stop&&tgt>cisd)) return null;
+  const rr=Math.abs(tgt-cisd)/Math.abs(stop-cisd);
+  const expT=C[0]+3*H1; // limit velja 2 uri po zaprtju sweep sveče
+  let conf=-1,stat='wait',fill=-1;
+  for(let i=ei+1;i<b.length;i++){ if(d===1?b[i][2]>stop:b[i][3]<stop){stat='inv';break} if(d===1?b[i][4]<cisd:b[i][4]>cisd){conf=i;break} }
+  if(conf>=0){ stat='conf';
+    const pl=Math.max(conf,i1)+1;
+    for(let i=pl;i<b.length;i++){
+      const hs=d===1?b[i][2]>=stop:b[i][3]<=stop, ht=d===1?b[i][3]<=tgt:b[i][2]>=tgt, hc=d===1?b[i][2]>=cisd:b[i][3]<=cisd;
+      if(fill<0){ if(ht){stat='missed';break} if(b[i][0]>=expT){stat='exp';break} if(hc){fill=i;stat='in'; if(hs){stat='sl';break} continue} }
+      else { if(hs){stat='sl';break} if(ht){stat='tp';break} }
+    }
+  } else if(stat==='wait'&&now>=expT) stat='exp';
+  const li=(()=>{const lvl=d===1?P[2]:P[3];for(let i=0;i<b.length;i++){if(b[i][0]>=P[0]&&b[i][0]<C[0]&&(d===1?b[i][2]>=lvl:b[i][3]<=lvl))return i}return -1})();
+  return {d,P,C,lvl:d===1?P[2]:P[3],ext,ei,j,cisd,conf,stop,tgt,rr,stat,fill,li,i0,i1};
+}
+/*SC-CORE-END*/
+
+function rsi(cl,n=14){const out=Array(cl.length).fill(null);if(cl.length<=n)return out;let g=0,l=0;
+  for(let i=1;i<=n;i++){const ch=cl[i]-cl[i-1];if(ch>0)g+=ch;else l-=ch}g/=n;l/=n;out[n]=l===0?100:100-100/(1+g/l);
+  for(let i=n+1;i<cl.length;i++){const ch=cl[i]-cl[i-1];g=(g*(n-1)+Math.max(ch,0))/n;l=(l*(n-1)+Math.max(-ch,0))/n;out[i]=l===0?100:100-100/(1+g/l)}return out}
+
+const STAT={wait:['⏳','čaka CISD'],conf:['✅','CISD potrjen – čaka limit'],in:['🎯','limit zadet – v trejdu'],tp:['✔','cilj dosežen'],sl:['✖','stop'],missed:['⚠️','cilj brez povratka'],exp:['⌛','poteklo'],inv:['❌','neveljavno']};
+const LIVE=new Set(['wait','conf','in']);
+
+async function scan(){
+  const btn=$('scanBtn');btn.disabled=true;$('listMsg').hidden=false;$('listMsg').textContent='Nalagam seznam kovancev …';
+  try{
+    const now=Date.now(),hours=+$('fH').value;
+    const tk=(await fetch(API+'tickers?category=linear').then(r=>r.json())).result.list
+      .filter(x=>/USDT$/.test(x.symbol)&&+x.turnover24h>=3e6&&!EXC.has(x.symbol.replace(/USDT$/,'')));
+    const rows=[];let done=0;
+    const work=async s=>{
+      try{
+        let h=await kl(s,60,{limit:80});
+        if(h.length&&h[h.length-1][0]+H1>now) h=h.slice(0,-1); // odpre sveča ne šteje
+        if(h.length<20) return;
+        const r1=rsi(h.map(x=>x[4]));
+        for(let k=h.length-1;k>=Math.max(1,h.length-hours);k--){
+          const P=h[k-1],C=h[k];
+          for(const d of [1,-1]){
+            if(!isSweep(P,C,d)) continue;
+            const b=await kl(s,5,{start:P[0]-2*H1,limit:400});
+            const r=setup(b,P,C,d,now); if(!r) continue;
+            const r5=rsi(b.map(x=>x[4]));
+            rows.push({s,...r,rsi1:r1[k],rsi5:r5[r5.length-1],last:b[b.length-1][4]});
+          }
+        }
+      }catch(e){}
+      done++; if(done%10===0) $('listMsg').textContent=`Pregledujem … ${done}/${tk.length}`;
+    };
+    const q=tk.map(x=>x.symbol);
+    await Promise.all(Array.from({length:10},async()=>{while(q.length) await work(q.shift())}));
+    st.rows=rows.sort((a,b)=>b.C[0]-a.C[0]||b.rr-a.rr);
+    $('status')&&($('status').textContent='');
+    render(); window.__scanAt=Date.now();
+    $('clock').dataset.scan=hm(Date.now());
+  }catch(e){$('listMsg').textContent='Napaka pri nalaganju: '+e.message}
+  btn.disabled=false;
+}
+
+function filtered(){const fd=+$('fDir').value,fr=+$('fRR').value,fs=$('fSt').value;
+  return st.rows.filter(r=>(!fd||r.d===fd)&&r.rr>=fr&&(fs==='all'||(fs==='live'?LIVE.has(r.stat):r.stat==='conf'||r.stat==='in')));}
+
+function render(){
+  const rs=filtered();
+  if(!rs.length){$('tbl').hidden=true;$('listMsg').hidden=false;$('listMsg').textContent=st.rows.length?`Ni zadetkov s temi filtri (vseh sweepov: ${st.rows.length}).`:'V zadnjih urah ni bilo sweepa, kot ga iščeva.';return}
+  $('listMsg').hidden=true;$('tbl').hidden=false;
+  $('tb').innerHTML=rs.map((r,i)=>{const id=r.s+r.C[0]+r.d;const [ic,tx]=STAT[r.stat];
+    const r1=r.rsi1==null?'–':r.rsi1.toFixed(0), r5=r.rsi5==null?'–':r.rsi5.toFixed(0);
+    const hot1=r.rsi1!=null&&((r.d===1&&r.rsi1>=65)||(r.d===-1&&r.rsi1<=35));
+    return `<tr class="row${st.sel===id?' sel':''}" data-id="${esc(id)}"><td><b>${esc(r.s.replace('USDT',''))}</b></td><td><span class="dir ${r.d===1?'s':'l'}">${r.d===1?'SHORT':'LONG'}</span></td><td class="st" title="${esc(tx)}">${ic} ${esc(tx)}</td><td>${r.rr.toFixed(1)}</td><td class="rsiv${hot1?' hot':''}">${r1}</td><td class="rsiv">${r5}</td><td>${hm(r.C[0])}</td></tr>`}).join('');
+  if(!st.sel&&rs[0]) open(rs[0]);
+}
+$('tb').addEventListener('click',e=>{const tr=e.target.closest('tr.row');if(!tr)return;const r=st.rows.find(x=>x.s+x.C[0]+x.d===tr.dataset.id);if(r){st.userTap=true;open(r)}});
+['fDir','fRR','fSt'].forEach(id=>$(id).addEventListener('change',render));
+$('fH').addEventListener('change',scan);
+$('scanBtn').addEventListener('click',scan);
+
+/* ── Graf ───────────────────────────────────────── */
+let ch=null,cs=null,rc=null,rs=null,extra=[];
+function mkCharts(){
+  const LW=LightweightCharts, base={layout:{background:{type:'solid',color:'#b8b8b8'},textColor:'#000'},grid:{vertLines:{color:'rgba(0,0,0,.06)'},horzLines:{color:'rgba(0,0,0,.06)'}},
+    rightPriceScale:{borderColor:'#000'},timeScale:{borderColor:'#000',timeVisible:true,secondsVisible:false,rightOffset:18},crosshair:{mode:0}};
+  $('chart').innerHTML='';$('rsi').innerHTML='';
+  ch=LW.createChart($('chart'),{...base,autoSize:true});
+  cs=ch.addCandlestickSeries({upColor:'#00fff6',downColor:'#ffffff',borderUpColor:'#000',borderDownColor:'#000',wickUpColor:'#000',wickDownColor:'#000'});
+  rc=LW.createChart($('rsi'),{...base,autoSize:true,timeScale:{...base.timeScale,visible:false},rightPriceScale:{borderColor:'#000',scaleMargins:{top:.1,bottom:.1}}});
+  rs=rc.addLineSeries({color:'#5a00b3',lineWidth:2,title:'RSI 14',priceFormat:{type:'price',precision:0,minMove:1}});
+  rs.createPriceLine({price:70,color:'#d10000',lineStyle:2,lineWidth:1,axisLabelVisible:false});
+  rs.createPriceLine({price:30,color:'#007a2e',lineStyle:2,lineWidth:1,axisLabelVisible:false});
+  let lock=false;
+  ch.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;rc.timeScale().setVisibleLogicalRange(r);lock=false});
+  rc.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;ch.timeScale().setVisibleLogicalRange(r);lock=false});
+}
+const T=ms=>Math.floor(ms/1000)+TZ;
+
+async function open(r){
+  st.sel=r.s+r.C[0]+r.d;
+  document.querySelectorAll('#tb tr.row').forEach(tr=>tr.classList.toggle('sel',tr.dataset.id===st.sel));
+  const coin=r.s.replace('USDT','');
+  $('cTitle').textContent=`${coin} · ${r.d===1?'SHORT':'LONG'}`;
+  $('tvLink').hidden=false;$('tvLink').href=`https://www.tradingview.com/chart/?symbol=BYBIT:${r.s}.P`;
+  $('cInfo').textContent='nalagam …';
+  const tf=st.tf, span={'1':3*H1,'5':6*H1,'15':16*H1}[tf];
+  const b=await kl(r.s,tf,{start:r.P[0]-span/3,limit:1000});
+  const x=setup(b,r.P,r.C,r.d,Date.now())||r; // nivoji na izbranem okviru
+  if(!ch) mkCharts();
+  extra.forEach(s=>{try{ch.removeSeries(s)}catch(e){}});extra=[];
+  cs.setData(b.map(k=>({time:T(k[0]),open:k[1],high:k[2],low:k[3],close:k[4]})));
+  const rv=rsi(b.map(k=>k[4]));rs.setData(b.map((k,i)=>rv[i]==null?{time:T(k[0])}:{time:T(k[0]),value:rv[i]}));
+  const tEnd=T(b[b.length-1][0]), ref=x.cisd;
+  const dp=ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7, pf={type:'price',precision:dp,minMove:+(10**-dp).toFixed(dp)};
+  cs.applyOptions({priceFormat:pf});
+  const seg=(fromIdx,price,color,title,style=0,w=2)=>{const t0=T(b[Math.max(0,fromIdx)][0]);const s=ch.addLineSeries({color,lineWidth:w,lineStyle:style,title,priceFormat:pf,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
+    s.setData(t0<tEnd?[{time:t0,value:price},{time:tEnd,value:price}]:[{time:t0,value:price}]);extra.push(s)};
+  // 1h okvir sweep sveče (zgornja in spodnja meja, tanko)
+  seg(x.i0,x.C[2],'rgba(0,0,0,.35)','',2,1); seg(x.i0,x.C[3],'rgba(0,0,0,.35)','',2,1);
+  seg(x.li>=0?x.li:x.i0,x.lvl,'#c400d6','Likvidnost');
+  seg(x.j,x.cisd,'#e06a00','CISD');
+  seg(x.i0,x.tgt,'#007a2e','Cilj',1);
+  seg(x.ei,x.stop,'#d10000','Stop',3);
+  const mk=[{time:T(b[x.ei][0]),position:x.d===1?'aboveBar':'belowBar',color:'#0050ff',shape:'circle',text:'SWEEP'},
+            {time:T(x.C[0]),position:x.d===1?'belowBar':'aboveBar',color:'#000',shape:'square',text:'1h sweep sveča'}];
+  if(x.conf>=0) mk.push({time:T(b[x.conf][0]),position:x.d===1?'aboveBar':'belowBar',color:'#e06a00',shape:x.d===1?'arrowDown':'arrowUp',text:'CISD potrjen'});
+  if(x.fill>=0) mk.push({time:T(b[x.fill][0]),position:x.d===1?'aboveBar':'belowBar',color:'#000',shape:'circle',text:'limit'});
+  mk.sort((a,b)=>a.time-b.time); cs.setMarkers(mk);
+  const from=T(x.P[0]-(tf==='15'?4*H1:tf==='1'?0.5*H1:H1));
+  ch.timeScale().applyOptions({rightOffset:innerWidth<700?6:18});
+  try{ch.timeScale().setVisibleRange({from,to:tEnd})}catch(e){ch.timeScale().fitContent()}
+  if(innerWidth<900&&st.userTap) $('right').scrollIntoView({behavior:'smooth'});
+  const [ic,tx]=STAT[x.stat];
+  $('cInfo').textContent=`${ic} ${tx} · ${x.rr.toFixed(1)}R · okvir ${tf}m`;
+  plan(r,x,tf);
+}
+document.querySelectorAll('#tfs button').forEach(bt=>bt.addEventListener('click',()=>{st.tf=bt.dataset.tf;document.querySelectorAll('#tfs button').forEach(z=>z.classList.toggle('on',z===bt));const r=st.rows.find(z=>z.s+z.C[0]+z.d===st.sel);if(r)open(r)}));
+
+function plan(r,x,tf){
+  const S=x.d===1, ref=x.cisd, side=S?'SHORT':'LONG';
+  const lv=(c,p,name,txt)=>`<div class="lv"><i class="sw" style="background:${c}"></i><b>${fmt(p,ref)}</b><span><b style="font-family:inherit">${name}</b> – ${txt}</span></div>`;
+  const r1=r.rsi1==null?'–':r.rsi1.toFixed(0), r5=r.rsi5==null?'–':r.rsi5.toFixed(0);
+  const rsiTxt=r.rsi1==null?'':S?(r.rsi1>=65?'RSI 1h je visok – kupci so bili raztegnjeni, kar podpira short.':r.rsi1<=45?'RSI 1h je že nizek – short ima manj prostora.':'RSI 1h je nevtralen.'):(r.rsi1<=35?'RSI 1h je nizek – prodajalci so bili raztegnjeni, kar podpira long.':r.rsi1>=55?'RSI 1h je že visok – long ima manj prostora.':'RSI 1h je nevtralen.');
+  $('plan').innerHTML=`
+  <div class="card"><h3>Nivoji (${tf}m)</h3>
+    ${lv('#d10000',x.stop,'Stop','malo za fitilom sweepa. Če cena pride sem, setup ne velja.')}
+    ${lv('#c400d6',x.lvl,'Likvidnost',`${S?'vrh':'dno'} prejšnje 1h sveče (${hm(x.P[0])}). Tu so bili stopi ${S?'shortov':'longov'}.`)}
+    ${lv('#0050ff',x.ext,'Sweep',`1h sveča ${hm(x.C[0])} je vzela ${S?'vrh':'dno'} in zaprla nazaj noter.`)}
+    ${lv('#e06a00',x.cisd,'CISD',`odpiralna cena zadnjega vala ${S?'gor':'dol'} v sweep. Ko ${tf}m sveča zapre ${S?'pod':'nad'} njim, je obrat potrjen – tu čakam ${side} (limit na povratek).`)}
+    ${lv('#007a2e',x.tgt,'Cilj','odpiralna cena prejšnje 1h sveče.')}
+  </div>
+  <div class="card"><h3>Kaj naredim</h3><ol>
+    <li>${x.conf>=0?'CISD je potrjen ✅':'Počakam, da '+tf+'m sveča zapre '+(S?'pod':'nad')+' CISD.'}</li>
+    <li>Limit ${side} na <b>${fmt(x.cisd,ref)}</b> (velja do ${hm(x.C[0]+3*H1)}).</li>
+    <li>Stop <b>${fmt(x.stop,ref)}</b>, cilj <b>${fmt(x.tgt,ref)}</b> → <b>${x.rr.toFixed(1)}R</b>.</li>
+    <li>Pri tveganju 50 $ je pozicija ≈ <b>${Math.round(50/Math.abs(x.stop-x.cisd)*x.cisd).toLocaleString('sl-SI')} $</b>.</li>
+  </ol></div>
+  <div class="card"><h3>RSI</h3>
+    <div class="lv"><i class="sw" style="background:#5a00b3"></i><b>${r1}</b><span>RSI 1h ob zaprtju sweep sveče</span></div>
+    <div class="lv"><i class="sw" style="background:#5a00b3"></i><b>${r5}</b><span>RSI 5m zdaj</span></div>
+    <p style="margin:8px 0 0;font-size:13.5px">${rsiTxt} Nad 70 = pregreto, pod 30 = preprodano.</p>
+  </div>`;
+}
+
+/* ── Ura do zaprtja 1h in samodejni sken ────────── */
+function tick(){const n=Date.now(),left=H1-n%H1,m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+  $('clock').textContent=`1h zapre čez ${m}:${String(s).padStart(2,'0')}`+($('clock').dataset.scan?` · sken ${$('clock').dataset.scan}`:'');
+  if(left>H1-1500&&!st.busy){st.busy=true;setTimeout(()=>{scan().finally(()=>st.busy=false)},20000)} // 20 s po zaprtju
+}
+setInterval(tick,1000);tick();
+setInterval(()=>{if(!st.busy)scan()},5*60000);
+scan();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
