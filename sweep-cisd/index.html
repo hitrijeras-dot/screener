@@ -46,6 +46,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 .scan svg{width:18px;height:18px}
 .scan.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.bell{height:42px;width:42px;border-radius:12px;background:var(--card);box-shadow:var(--sh);font-size:18px}.bell.on{background:var(--up)}
 .prog{position:absolute;left:0;bottom:-1px;height:3px;background:var(--up);width:0;transition:width .3s;box-shadow:0 0 8px var(--up)}
 @media(max-width:640px){.brand small,.ring span{display:none}.scan span{display:none}.scan{padding:0 12px}}
 </style>
@@ -53,6 +54,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <div class="brand"><div class="mark"><i style="height:20px;background:var(--up)"></i><i style="height:11px;background:var(--dn)"></i></div><div><h1>Sweep CISD</h1><small id="sub">1h sweep → CISD na 5m</small></div></div>
   <div class="sp"></div>
   <div class="ring" title="Čas do zaprtja sveče višjega okvira"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="4"/><circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="0"/></svg><div><span id="ringLbl">1h zapre čez</span><b id="ringTxt">–</b></div></div>
+  <button class="bell" id="bellBtn" title="Obvestila za sveže sweepe" aria-label="Obvestila">🔕</button>
   <button class="scan" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg><span>Skeniraj</span></button>
   <div class="prog" id="prog"></div>
 </header>
@@ -86,7 +88,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <div class="grp"><span class="lbl">Smer</span><div class="seg" data-k="dir"><button data-v="0">Vse</button><button data-v="1">Short</button><button data-v="-1">Long</button></div></div>
   <div class="grp"><span class="lbl">Min R</span><div class="seg" data-k="rr"><button data-v="0">Vse</button><button data-v="1">1</button><button data-v="1.5">1,5</button><button data-v="2">2</button></div></div>
   <div class="grp"><span class="lbl">Sveč nazaj</span><div class="seg" data-k="h"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div></div>
-  <div class="grp"><span class="lbl">Prikaži</span><div class="seg" data-k="live"><button data-v="1">Aktualne</button><button data-v="0">Vse</button></div></div>
+  <div class="grp"><span class="lbl">Prikaži</span><div class="seg" data-k="show"><button data-v="fresh">Sveže</button><button data-v="live">Aktualne</button><button data-v="all">Vse</button></div></div>
 </div>
 
 <style>
@@ -106,6 +108,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 .st{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .spark{width:110px;height:30px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);font-weight:500;margin-top:4px}
+.fr{color:#000;font-weight:700}.fr::first-letter{color:#00b8b0}
 .rsib{display:inline-flex;align-items:center;gap:5px}
 .rsib i{position:relative;display:inline-block;width:34px;height:6px;border-radius:3px;background:rgba(0,0,0,.12);overflow:hidden}
 .rsib i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c,#000);border-radius:3px}
@@ -168,13 +171,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 <script>
 {
 const API='https://api.bybit.com/v5/market/';
-const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL CRWV XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
+const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL CRWV XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE USAR SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
 const H1=3600000, TZ=-new Date().getTimezoneOffset()*60;
 const $=id=>document.getElementById(id);
-const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',live:'1',st:'all'},busy:false};
+const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all'},busy:false};
 const HTFS={'60':{ms:H1,n:'1h',ltf:'5',lt:'5m'},'240':{ms:4*H1,n:'4h',ltf:'15',lt:'15m'}};
 const HC=()=>HTFS[st.f.htf]||HTFS['60'];
-try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));st.tf=localStorage.getItem('sc_tf')||'5'}catch(e){}
+try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
+st.seen=new Map();
 const dps=ref=>ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7;
 const fmt=(v,ref)=>(+v).toFixed(dps(ref||v));
 const hm=ms=>new Date(ms).toLocaleTimeString('sl-SI',{hour:'2-digit',minute:'2-digit'});
@@ -219,6 +223,8 @@ function rsi(cl,n=14){const out=Array(cl.length).fill(null);if(cl.length<=n)retu
 // časi ključnih sveč (da lahko nivoje narišem na kateremkoli okviru)
 const times=(b,x)=>({li:x.li>=0?b[x.li][0]:x.C[0],j:b[x.j][0],ei:b[x.ei][0],conf:x.conf>=0?b[x.conf][0]:null,fill:x.fill>=0?b[x.fill][0]:null});
 
+const closed=(b,ms,now)=>b.length&&b[b.length-1][0]+ms>now?b.slice(0,-1):b;
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
 const STAT={wait:'Čaka CISD',conf:'CISD potrjen',in:'V trejdu',tp:'Cilj dosežen',sl:'Stop',missed:'Cilj brez povratka',exp:'Poteklo',inv:'Neveljavno'};
 const LIVE=new Set(['wait','conf','in']);
 const pill=r=>`<span class="pill ${r.d===1?'s':'l'}">${r.d===1?'▼ SHORT':'▲ LONG'}</span>`;
@@ -243,10 +249,12 @@ async function scan(){
           const P=h[k-1],C=h[k];
           for(const d of [1,-1]){
             if(!isSweep(P,C,d)) continue;
-            const b=await kl(s,hc.ltf,{start:P[0]-2*HT,limit:400});
+            const bAll=await kl(s,hc.ltf,{start:P[0]-2*HT,limit:400});
+            const b=closed(bAll,+hc.ltf*60000,now); // CISD šteje samo na zaprti sveči
             const r=setup(b,P,C,d,now,HT); if(!r) continue;
-            const r5=rsi(b.map(x=>x[4]));
-            rows.push({s,...r,htf:st.f.htf,hn:hc.n,lt:hc.lt,HT,tm:times(b,r),rsi1:r1[k],rsi5:r5[r5.length-1],last:b[b.length-1][4],spark:b.slice(-36).map(x=>x[4])});
+            const r5=rsi(b.map(x=>x[4])), last=bAll[bAll.length-1][4];
+            rows.push({s,...r,htf:st.f.htf,hn:hc.n,lt:hc.lt,HT,tm:times(b,r),rsi1:r1[k],rsi5:r5[r5.length-1],last,fresh:k===h.length-1,closeT:C[0]+HT,
+              dist:(d===1?r.cisd-last:last-r.cisd)/r.cisd*100,spark:bAll.slice(-36).map(x=>x[4])});
           }
         }
       }catch(e){}
@@ -254,13 +262,16 @@ async function scan(){
     };
     const q=tk.map(x=>x.symbol);
     await Promise.all(Array.from({length:10},async()=>{while(q.length) await work(q.shift())}));
-    st.rows=rows.sort((a,b)=>b.C[0]-a.C[0]||b.rr-a.rr);
+    const ord={conf:0,wait:1,in:2};
+    st.rows=rows.sort((a,b)=>b.C[0]-a.C[0]||(ord[a.stat]??9)-(ord[b.stat]??9)||b.rr-a.rr);
+    notifyNew();
     render();
   }catch(e){$('list').innerHTML=`<div class="empty">Napaka pri nalaganju: ${esc(e.message)}</div>`}
   btn.classList.remove('busy');setTimeout(()=>$('prog').style.width='0',400);st.busy=false;
 }
 
-function base(){const f=st.f;return st.rows.filter(r=>(!+f.dir||r.d===+f.dir)&&r.rr>=+f.rr&&(+f.live?LIVE.has(r.stat):true));}
+const FRESH=new Set(['wait','conf']);
+function base(){const f=st.f;return st.rows.filter(r=>(!+f.dir||r.d===+f.dir)&&r.rr>=+f.rr&&(f.show==='fresh'?r.fresh&&FRESH.has(r.stat):f.show==='live'?LIVE.has(r.stat):true));}
 function filtered(){const s=st.f.st;return base().filter(r=>s==='all'||r.stat===s);}
 
 function spark(v){if(!v||v.length<2)return'';const w=110,h=30,mn=Math.min(...v),mx=Math.max(...v),k=(mx-mn)||1;
@@ -273,12 +284,12 @@ function render(){
   $('sAll').textContent=b.length;$('sConf').textContent=b.filter(r=>r.stat==='conf').length;$('sIn').textContent=b.filter(r=>r.stat==='in').length;$('sWait').textContent=b.filter(r=>r.stat==='wait').length;
   document.querySelectorAll('.stat').forEach(x=>x.classList.toggle('on',x.dataset.st===st.f.st));
   const rs=filtered();
-  if(!rs.length){$('list').innerHTML=`<div class="empty">${st.rows.length?`Ni zadetkov s temi filtri.<br>Vseh sweepov: ${st.rows.length}.`:'V zadnjih urah ni bilo sweepa, kot ga iščeva.'}</div>`;return}
+  if(!rs.length){$('list').innerHTML=`<div class="empty">${st.rows.length?(st.f.show==='fresh'?`Ta hip ni svežega sweepa (iz zadnje zaprte ${HC().n} sveče, ki še čaka CISD ali limit).<br>Naslednji pregled ob zaprtju sveče – vseh sweepov: ${st.rows.length}.`:`Ni zadetkov s temi filtri.<br>Vseh sweepov: ${st.rows.length}.`):'V zadnjih svečah ni bilo sweepa, kot ga iščeva.'}</div>`;return}
   $('list').innerHTML=rs.map(r=>{const id=r.s+r.C[0]+r.d;
     const g1=r.rsi1!=null&&((r.d===1&&r.rsi1>=65)||(r.d===-1&&r.rsi1<=35));
     return `<button class="coin${st.sel===id?' sel':''}" data-id="${esc(id)}">
       <div><div class="c1"><strong>${esc(r.s.replace('USDT',''))}</strong>${pill(r)}</div>
-      <div class="meta"><span>${r.hn} sveča ${hm(r.C[0])}</span><span>RSI ${r.hn} ${rb(r.rsi1,g1)}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
+      <div class="meta">${r.fresh?`<span class="fr">● sveže · pred ${ago(r.closeT)}</span>`:''}<span>${r.hn} sveča ${hm(r.C[0])}</span>${r.stat==='conf'||r.stat==='wait'?`<span>do limita <b class="mono">${r.dist<=0?'zadet':r.dist.toFixed(2).replace('.',',')+' %'}</b></span>`:''}<span>RSI ${r.hn} ${rb(r.rsi1,g1)}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
       <div class="rr"><b>${r.rr.toFixed(1)}</b><small>R</small></div>
       <div class="st">${spill(r.stat)}${spark(r.spark)}</div></button>`}).join('');
   if(!st.sel||!rs.some(r=>r.s+r.C[0]+r.d===st.sel)) openRow(rs[0],false);
@@ -313,7 +324,7 @@ function mkCharts(){
 }
 const T=ms=>Math.floor(ms/1000)+TZ;
 
-async function openRow(r,tap){
+async function openRow(r,tap,keep){
   const id=r.s+r.C[0]+r.d; st.sel=id;
   document.querySelectorAll('.coin').forEach(c=>c.classList.toggle('sel',c.dataset.id===id));
   $('cTitle').textContent=r.s.replace('USDT','');$('cPill').innerHTML=pill(r);$('cStat').innerHTML='';
@@ -323,8 +334,8 @@ async function openRow(r,tap){
   let b;try{b=await kl(r.s,tf,{start:r.P[0]-span/3,limit:1000})}catch(e){return}
   if(st.sel!==id||!b.length) return;
   // na 1h pokažem nivoje iz 5m (CISD je na nižjem okviru), sicer jih preračunam na izbranem okviru
-  let x=is1h?null:setup(b,r.P,r.C,r.d,Date.now(),HT);
-  const tm=x?times(b,x):r.tm; x=x||r;
+  let x=is1h?null:setup(closed(b,+tf*60000,Date.now()),r.P,r.C,r.d,Date.now(),HT);
+  const tm=x?times(closed(b,+tf*60000,Date.now()),x):r.tm; x=x||r;
   const snap=ms=>{let t=b[0][0];for(const k of b){if(k[0]<=ms)t=k[0];else break}return T(t)};
   if(!ch) mkCharts();
   extra.forEach(s=>{try{ch.removeSeries(s)}catch(e){}});extra=[];
@@ -346,7 +357,7 @@ async function openRow(r,tap){
   if(tm.fill) mk.push({time:snap(tm.fill),position:up,color:'#000',shape:'circle',text:'limit'});
   mk.sort((a,b)=>a.time-b.time); cs.setMarkers(mk);
   ch.timeScale().applyOptions({rightOffset:innerWidth<700?6:is1h?10:18});
-  try{ch.timeScale().setVisibleRange({from:T(x.P[0]-({'1':.5,'5':1,'15':4,'60':16,'240':96}[tf])*H1*(HT>H1&&+tf<240?2:1)),to:tEnd})}catch(e){ch.timeScale().fitContent()}
+  if(!keep) try{ch.timeScale().setVisibleRange({from:T(x.P[0]-({'1':.5,'5':1,'15':4,'60':16,'240':96}[tf])*H1*(HT>H1&&+tf<240?2:1)),to:tEnd})}catch(e){ch.timeScale().fitContent()}
   $('cStat').innerHTML=spill(x.stat);
   cards(r,x,is1h?(r.lt||'5m').replace('m',''):tf);
 }
@@ -376,6 +387,30 @@ function cards(r,x,tf){
   <div class="panel"><h3>RSI</h3><div class="gauge">${g(r.rsi1,`RSI ${r.hn||'1h'} ob zaprtju sweep sveče`)}${g(r.rsi5,`RSI ${r.lt||'5m'} zdaj`)}</div>
     <p class="gnote">${note} Pod 30 je preprodano, nad 70 pregreto.</p></div>`;
 }
+
+/* ── Obvestila: nov svež sweep ali na novo potrjen CISD ── */
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.5)}catch(e){}}
+function notifyNew(){
+  const msgs=[];
+  st.rows.filter(r=>r.fresh&&FRESH.has(r.stat)&&r.rr>=+st.f.rr).forEach(r=>{const id=r.s+r.C[0]+r.d,old=st.seen.get(id);
+    if(old===undefined&&st.seen.size) msgs.push(`${r.s.replace('USDT','')} ${r.d===1?'SHORT':'LONG'} – svež ${r.hn} sweep, ${STAT[r.stat]}, ${r.rr.toFixed(1)}R`);
+    else if(old==='wait'&&r.stat==='conf') msgs.push(`${r.s.replace('USDT','')} – CISD potrjen, limit ${fmt(r.cisd,r.cisd)} (${r.rr.toFixed(1)}R)`);
+    st.seen.set(id,r.stat)});
+  if(!st.seen.size) st.seen.set('_',1);
+  if(!st.notify||!msgs.length) return;
+  beep();
+  try{if('Notification' in window&&Notification.permission==='granted') new Notification('Sweep CISD',{body:msgs.join('\n'),icon:'icon-192.png',tag:'sweepcisd'})}catch(e){}
+  document.title=`(${msgs.length}) Sweep CISD`;
+}
+function bell(){$('bellBtn').textContent=st.notify?'🔔':'🔕';$('bellBtn').classList.toggle('on',st.notify)}
+$('bellBtn').addEventListener('click',async()=>{st.notify=!st.notify;
+  if(st.notify&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch(e){}}
+  if(st.notify) beep();
+  try{localStorage.setItem('sc_notify',st.notify?'1':'0')}catch(e){} bell()});
+addEventListener('focus',()=>{document.title='Sweep CISD'});
+bell();
+// odprt graf se osveži vsako minuto (brez premika pogleda)
+setInterval(()=>{const r=st.rows.find(z=>z.s+z.C[0]+z.d===st.sel);if(r&&!document.hidden)openRow(r,false,true)},60000);
 
 /* ── Ura do zaprtja in samodejni sken ── */
 function tick(){const HT=HC().ms,n=Date.now(),left=HT-n%HT,m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
