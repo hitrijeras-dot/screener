@@ -32,3 +32,4 @@ Juretov setup: zaprta **1h sveča vzame vrh/dno prejšnje 1h sveče in zapre naz
 ## Filtri v aplikaciji in indikatorju (privzeto po backtestu)
 - Trend (1h → 4h EMA50, 4h → 1D EMA20, zadnja zaprta sveča), Nivo N sveč (privzeto 4), Min stop 0,5 %, Min R 1, Stop nad: wick sweepa / wick 5m / wick 15m (privzeto 5m). V indikatorju: "Wick zadnjega vrha (graf)" = wick na okviru grafa.
 - Aplikacija za vsak sweep izračuna vse tri stope (vrstice z `mode`), filter izbere eno.
+- 30. 12. 2026: filter RSI (OB/OS 65/35 ali 70/30 v smeri trejda, RSI višjega okvira ob zaprtju sweep sveče) in razvrščanje (Najnovejše, R, RSI = najbolj raztegnjen v smeri trejda, Do limita). Samo v aplikaciji (izven SC-CORE). Backtest: 4h + nivo 4 + min stop 0,5 + R≥1 + wick 5m BREZ trenda, z RSI 70/30 → 34 trejdov, +694 $, PF 1,6 (obe polovici +). S trendom skupaj skoraj ni trejdov (4 pri 65/35). 1h: RSI ne pomaga.

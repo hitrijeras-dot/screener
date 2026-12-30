@@ -84,7 +84,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <button class="stat" data-st="in"><b id="sIn">–</b><span><i class="dot" style="background:#000"></i>V trejdu</span></button>
   <button class="stat" data-st="wait"><b id="sWait">–</b><span><i class="dot" style="background:#fff"></i>Čaka CISD</span></button>
 </section>
-<div class="bt"><b>Backtest 60 dni, 40 kovancev, tveganje 50 $:</b> <span>4h sweep + trend + nivo 4 sveče + min stop 0,5 % + R ≥ 1 + stop nad wickom 5m → <em>+1.160 $</em>, 125 trejdov, PF 1,28, največji padec 755 $ (obe polovici na plusu).</span> <span>1h: nobena kombinacija ni bila stabilna – uporabljaj previdno.</span></div>
+<div class="bt"><b>Backtest 60 dni, 40 kovancev, tveganje 50 $:</b> <span>4h sweep + trend + nivo 4 sveče + min stop 0,5 % + R ≥ 1 + stop nad wickom 5m → <em>+1.160 $</em>, 125 trejdov, PF 1,28, največji padec 755 $ (obe polovici na plusu).</span> <span>Alternativa: 4h brez trenda, a z RSI 70/30 v smeri trejda → +694 $, 34 trejdov, PF 1,6. Trend + RSI skupaj skoraj nikoli ne nastopita. 1h: nobena kombinacija ni bila stabilna – uporabljaj previdno.</span></div>
 <div class="bar">
   <div class="grp"><span class="lbl">Sweep</span><div class="seg" data-k="htf"><button data-v="60">1h</button><button data-v="240">4h</button></div></div>
   <div class="grp"><span class="lbl">Smer</span><div class="seg" data-k="dir"><button data-v="0">Vse</button><button data-v="1">Short</button><button data-v="-1">Long</button></div></div>
@@ -94,6 +94,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <div class="grp"><span class="lbl">Nivo</span><div class="seg" data-k="lvl"><button data-v="1">vsak</button><button data-v="4">4 sveče</button><button data-v="6">6 sveč</button></div></div>
   <div class="grp"><span class="lbl">Min stop</span><div class="seg" data-k="ms"><button data-v="0">0</button><button data-v="0.3">0,3 %</button><button data-v="0.5">0,5 %</button></div></div>
   <div class="grp"><span class="lbl">Stop nad</span><div class="seg" data-k="stop"><button data-v="sweep">wick sweepa</button><button data-v="lh5">wick 5m</button><button data-v="lh15">wick 15m</button></div></div>
+  <div class="grp"><span class="lbl">RSI</span><div class="seg" data-k="rsi"><button data-v="0">Vse</button><button data-v="65">OB/OS 65/35</button><button data-v="70">OB/OS 70/30</button></div></div>
+  <div class="grp"><span class="lbl">Razvrsti</span><div class="seg" data-k="sort"><button data-v="new">Najnovejše</button><button data-v="rr">R</button><button data-v="rsi">RSI</button><button data-v="dist">Do limita</button></div></div>
   <div class="grp"><span class="lbl">Prikaži</span><div class="seg" data-k="show"><button data-v="fresh">Sveže</button><button data-v="live">Aktualne</button><button data-v="all">Vse</button></div></div>
 </div>
 
@@ -115,6 +117,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 .spark{width:110px;height:30px}
 .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);font-weight:500;margin-top:4px}
 .far{font-weight:700;color:#b00000}
+.ob,.os{font-size:11px;padding:1px 6px;border-radius:6px;border:1.5px solid #000}.ob{background:#ffb3b3}.os{background:#9be7b2}
 .fr{color:#000;font-weight:700}.fr::first-letter{color:#00b8b0}
 .rsib{display:inline-flex;align-items:center;gap:5px}
 .rsib i{position:relative;display:inline-block;width:34px;height:6px;border-radius:3px;background:rgba(0,0,0,.12);overflow:hidden}
@@ -181,7 +184,7 @@ const API='https://api.bybit.com/v5/market/';
 const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL CRWV XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE USAR SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
 const H1=3600000, TZ=-new Date().getTimezoneOffset()*60;
 const $=id=>document.getElementById(id);
-const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all',trend:'1',lvl:'4',ms:'0.5',stop:'lh5'},busy:false};
+const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all',trend:'1',lvl:'4',ms:'0.5',stop:'lh5',rsi:'0',sort:'new'},busy:false};
 const HTFS={'60':{ms:H1,n:'1h',ltf:'5',lt:'5m',trTf:'240',trMs:4*H1,trLen:50,trN:'4h EMA50'},'240':{ms:4*H1,n:'4h',ltf:'15',lt:'15m',trTf:'D',trMs:24*H1,trLen:20,trN:'1D EMA20'}};
 const HC=()=>HTFS[st.f.htf]||HTFS['60'];
 try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
@@ -298,8 +301,13 @@ async function scan(){
 }
 
 const FRESH=new Set(['wait','conf']);
-function base(){const f=st.f;return st.rows.filter(r=>r.mode===f.stop&&(!+f.dir||r.d===+f.dir)&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&(f.show==='fresh'?r.fresh&&FRESH.has(r.stat)&&!r.far:f.show==='live'?LIVE.has(r.stat):true));}
-function filtered(){const s=st.f.st;return base().filter(r=>s==='all'||r.stat===s);}
+function base(){const f=st.f;return st.rows.filter(r=>r.mode===f.stop&&(!+f.dir||r.d===+f.dir)&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(f.show==='fresh'?r.fresh&&FRESH.has(r.stat)&&!r.far:f.show==='live'?LIVE.has(r.stat):true));}
+// RSI v smeri trejda: short = pregreto (≥ meja), long = preprodano (≤ 100 − meja)
+function rsiOk(r,th){th=+th;if(!th)return true;if(r.rsi1==null)return false;return r.d===1?r.rsi1>=th:r.rsi1<=100-th}
+const ext=r=>r.rsi1==null?-1:(r.d===1?r.rsi1:100-r.rsi1);
+const SORTS={new:(a,b)=>b.C[0]-a.C[0]||(({conf:0,wait:1,in:2})[a.stat]??9)-(({conf:0,wait:1,in:2})[b.stat]??9)||b.rr-a.rr,
+  rr:(a,b)=>b.rr-a.rr, rsi:(a,b)=>ext(b)-ext(a), dist:(a,b)=>Math.abs(a.dist)-Math.abs(b.dist)};
+function filtered(){const s=st.f.st;return base().filter(r=>s==='all'||r.stat===s).sort(SORTS[st.f.sort]||SORTS.new);}
 
 function spark(v){if(!v||v.length<2)return'';const w=110,h=30,mn=Math.min(...v),mx=Math.max(...v),k=(mx-mn)||1;
   const pts=v.map((x,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(h-2-(x-mn)/k*(h-4)).toFixed(1)}`).join(' ');
@@ -316,7 +324,7 @@ function render(){
     const g1=r.rsi1!=null&&((r.d===1&&r.rsi1>=65)||(r.d===-1&&r.rsi1<=35));
     return `<button class="coin${st.sel===id?' sel':''}" data-id="${esc(id)}">
       <div><div class="c1"><strong>${esc(r.s.replace('USDT',''))}</strong>${pill(r)}</div>
-      <div class="meta">${r.fresh?`<span class="fr">● sveže · pred ${ago(r.closeT)}</span>`:''}<span>${r.hn} sveča ${hm(r.C[0])}</span><span>${r.trendOk?'trend ✓':'trend ✗'}</span><span>nivo ${r.dom}×${r.hn}</span><span>stop ${r.stopPct.toFixed(2).replace('.',',')} %</span>${r.far?'<span class="far">daleč</span>':''}${r.stat==='conf'||r.stat==='wait'?`<span>do limita <b class="mono">${r.dist<=0?'zadet':r.dist.toFixed(2).replace('.',',')+' %'}</b></span>`:''}<span>RSI ${r.hn} ${rb(r.rsi1,g1)}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
+      <div class="meta">${r.fresh?`<span class="fr">● sveže · pred ${ago(r.closeT)}</span>`:''}<span>${r.hn} sveča ${hm(r.C[0])}</span><span>${r.trendOk?'trend ✓':'trend ✗'}</span><span>nivo ${r.dom}×${r.hn}</span><span>stop ${r.stopPct.toFixed(2).replace('.',',')} %</span>${r.far?'<span class="far">daleč</span>':''}${r.stat==='conf'||r.stat==='wait'?`<span>do limita <b class="mono">${r.dist<=0?'zadet':r.dist.toFixed(2).replace('.',',')+' %'}</b></span>`:''}<span>RSI ${r.hn} ${rb(r.rsi1,g1)}${r.rsi1>=70?' <b class="ob">pregreto</b>':r.rsi1!=null&&r.rsi1<=30?' <b class="os">preprodano</b>':''}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
       <div class="rr"><b>${r.rr.toFixed(1)}</b><small>R</small></div>
       <div class="st">${spill(r.stat)}${spark(r.spark)}</div></button>`}).join('');
   if(!st.sel||!rs.some(r=>key(r)===st.sel)) openRow(rs[0],false);
@@ -418,7 +426,7 @@ function cards(r,x,tf){
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.5)}catch(e){}}
 function notifyNew(){
   const msgs=[];
-  st.rows.filter(r=>{const f=st.f;return r.mode===f.stop&&r.fresh&&FRESH.has(r.stat)&&!r.far&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&(!+f.dir||r.d===+f.dir)}).forEach(r=>{const id=key(r),old=st.seen.get(id);
+  st.rows.filter(r=>{const f=st.f;return r.mode===f.stop&&r.fresh&&FRESH.has(r.stat)&&!r.far&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(!+f.dir||r.d===+f.dir)}).forEach(r=>{const id=key(r),old=st.seen.get(id);
     if(old===undefined&&st.seen.size) msgs.push(`${r.s.replace('USDT','')} ${r.d===1?'SHORT':'LONG'} – svež ${r.hn} sweep, ${STAT[r.stat]}, ${r.rr.toFixed(1)}R`);
     else if(old==='wait'&&r.stat==='conf') msgs.push(`${r.s.replace('USDT','')} – CISD potrjen, limit ${fmt(r.cisd,r.cisd)} (${r.rr.toFixed(1)}R)`);
     st.seen.set(id,r.stat)});
