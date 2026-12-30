@@ -16,6 +16,6 @@ Juretov setup: zaprta **1h sveča vzame vrh/dno prejšnje 1h sveče in zapre naz
 - Zaključek: sam po sebi ni dovolj; naslednji koraki – filter višjega okvira, sweep pomembnih nivojev, min. stop 0,4–0,5 %, cilj 2R.
 
 ## Aplikacija `sweep-cisd/`
-- Samostojna PWA, barve kot Juretove TV sveče (ozadje #b8b8b8, gor #00fff6, dol bela, črni robovi).
+- Samostojna PWA, barve kot Juretove TV sveče (ozadje #b8b8b8, gor #00fff6, dol bela, črni robovi). 30. 12. 2026: moderen videz (kartice, Inter, statistika na vrhu, segmentni filtri, krog do zaprtja 1h) in okvir 1h na grafu (na 1h se nivoji vzamejo iz 5m).
 - Seznam (smer, status, R, RSI 1h ob zaprtju C, RSI 5m zdaj), graf (Lightweight Charts 4.1.3, lokalno) z likvidnostjo, sweepom, CISD, ciljem, stopom + RSI panel, kartica z načrtom.
 - Samodejni sken 20 s po zaprtju vsake 1h sveče in vsakih 5 min.
