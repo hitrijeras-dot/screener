@@ -50,9 +50,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 @media(max-width:640px){.brand small,.ring span{display:none}.scan span{display:none}.scan{padding:0 12px}}
 </style>
 <header class="top">
-  <div class="brand"><div class="mark"><i style="height:20px;background:var(--up)"></i><i style="height:11px;background:var(--dn)"></i></div><div><h1>Sweep CISD</h1><small>1h sweep → CISD na nižjem okviru</small></div></div>
+  <div class="brand"><div class="mark"><i style="height:20px;background:var(--up)"></i><i style="height:11px;background:var(--dn)"></i></div><div><h1>Sweep CISD</h1><small id="sub">1h sweep → CISD na 5m</small></div></div>
   <div class="sp"></div>
-  <div class="ring" title="Čas do zaprtja 1h sveče"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="4"/><circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="0"/></svg><div><span>1h zapre čez</span><b id="ringTxt">–</b></div></div>
+  <div class="ring" title="Čas do zaprtja sveče višjega okvira"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="4"/><circle id="ringArc" cx="18" cy="18" r="15" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="0"/></svg><div><span id="ringLbl">1h zapre čez</span><b id="ringTxt">–</b></div></div>
   <button class="scan" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg><span>Skeniraj</span></button>
   <div class="prog" id="prog"></div>
 </header>
@@ -82,9 +82,10 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <button class="stat" data-st="wait"><b id="sWait">–</b><span><i class="dot" style="background:#fff"></i>Čaka CISD</span></button>
 </section>
 <div class="bar">
+  <div class="grp"><span class="lbl">Sweep</span><div class="seg" data-k="htf"><button data-v="60">1h</button><button data-v="240">4h</button></div></div>
   <div class="grp"><span class="lbl">Smer</span><div class="seg" data-k="dir"><button data-v="0">Vse</button><button data-v="1">Short</button><button data-v="-1">Long</button></div></div>
   <div class="grp"><span class="lbl">Min R</span><div class="seg" data-k="rr"><button data-v="0">Vse</button><button data-v="1">1</button><button data-v="1.5">1,5</button><button data-v="2">2</button></div></div>
-  <div class="grp"><span class="lbl">Ure nazaj</span><div class="seg" data-k="h"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div></div>
+  <div class="grp"><span class="lbl">Sveč nazaj</span><div class="seg" data-k="h"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div></div>
   <div class="grp"><span class="lbl">Prikaži</span><div class="seg" data-k="live"><button data-v="1">Aktualne</button><button data-v="0">Vse</button></div></div>
 </div>
 
@@ -153,7 +154,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 <section class="detail" id="detail">
   <div class="panel">
     <div class="ph"><button class="back" id="backBtn">← Seznam</button><h2 id="cTitle">Graf</h2><span id="cPill"></span><span id="cStat"></span><div class="sp"></div>
-      <div class="seg" id="tfs"><button data-v="1">1m</button><button data-v="5" class="on">5m</button><button data-v="15">15m</button><button data-v="60">1h</button></div>
+      <div class="seg" id="tfs"><button data-v="1">1m</button><button data-v="5" class="on">5m</button><button data-v="15">15m</button><button data-v="60">1h</button><button data-v="240" id="tf4h">4h</button></div>
       <a class="tv" id="tvLink" href="#" target="_blank" rel="noopener" hidden>TradingView ↗</a></div>
     <div id="chart"><div class="ph0">Izberi kovanec – pokažem 1h sweep, CISD, cilj in stop.</div></div>
     <div id="rsi"></div>
@@ -170,7 +171,9 @@ const API='https://api.bybit.com/v5/market/';
 const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL CRWV XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
 const H1=3600000, TZ=-new Date().getTimezoneOffset()*60;
 const $=id=>document.getElementById(id);
-const st={rows:[],sel:null,tf:'5',f:{dir:'0',rr:'1',h:'2',live:'1',st:'all'},busy:false};
+const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',live:'1',st:'all'},busy:false};
+const HTFS={'60':{ms:H1,n:'1h',ltf:'5',lt:'5m'},'240':{ms:4*H1,n:'4h',ltf:'15',lt:'15m'}};
+const HC=()=>HTFS[st.f.htf]||HTFS['60'];
 try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));st.tf=localStorage.getItem('sc_tf')||'5'}catch(e){}
 const dps=ref=>ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7;
 const fmt=(v,ref)=>(+v).toFixed(dps(ref||v));
@@ -185,16 +188,16 @@ function isSweep(P,C,d){
   return C[3]<P[3]&&C[4]>P[3]&&C[4]<P[2]&&P[4]<P[1]&&C[4]>C[1]&&C[4]>P[4]&&C[4]<P[1];
 }
 // b = sveče nižjega okvira [t,o,h,l,c] naraščajoče; vrne nivoje in status setupa
-function setup(b,P,C,d,now){
+function setup(b,P,C,d,now,HT=H1){
   const i0=b.findIndex(x=>x[0]>=C[0]); if(i0<0) return null;
-  let i1=i0; while(i1+1<b.length&&b[i1+1][0]<C[0]+H1) i1++;
+  let i1=i0; while(i1+1<b.length&&b[i1+1][0]<C[0]+HT) i1++;
   let ei=i0; for(let i=i0;i<=i1;i++){if(d===1?b[i][2]>b[ei][2]:b[i][3]<b[ei][3]) ei=i;}
   const same=i=>d===1?b[i][4]>b[i][1]:b[i][4]<b[i][1];
   let j=ei,g=0; while(j>0&&!same(j)&&g<40){j--;g++} let g2=0; while(j>0&&same(j-1)&&g2<60){j--;g2++}
   const cisd=b[j][1], ext=d===1?b[ei][2]:b[ei][3], stop=d===1?ext*1.001:ext*0.999, tgt=P[1];
   if(d===1?!(cisd<stop&&tgt<cisd):!(cisd>stop&&tgt>cisd)) return null;
   const rr=Math.abs(tgt-cisd)/Math.abs(stop-cisd);
-  const expT=C[0]+3*H1; // limit velja 2 uri po zaprtju sweep sveče
+  const expT=C[0]+3*HT; // limit velja 2 HTF sveči po zaprtju sweep sveče
   let conf=-1,stat='wait',fill=-1;
   for(let i=ei+1;i<b.length;i++){ if(d===1?b[i][2]>stop:b[i][3]<stop){stat='inv';break} if(d===1?b[i][4]<cisd:b[i][4]>cisd){conf=i;break} }
   if(conf>=0){ stat='conf';
@@ -226,24 +229,24 @@ async function scan(){
   if(st.busy) return; st.busy=true;
   const btn=$('scanBtn');btn.classList.add('busy');$('prog').style.width='4%';
   try{
-    const now=Date.now(),hours=+st.f.h;
+    const now=Date.now(),hours=+st.f.h,hc=HC(),HT=hc.ms;
     const tk=(await fetch(API+'tickers?category=linear').then(r=>r.json())).result.list
       .filter(x=>/USDT$/.test(x.symbol)&&+x.turnover24h>=3e6&&!EXC.has(x.symbol.replace(/USDT$/,'')));
     const rows=[];let done=0;
     const work=async s=>{
       try{
-        let h=await kl(s,60,{limit:80});
-        if(h.length&&h[h.length-1][0]+H1>now) h=h.slice(0,-1);
+        let h=await kl(s,st.f.htf,{limit:80});
+        if(h.length&&h[h.length-1][0]+HT>now) h=h.slice(0,-1);
         if(h.length<20) return;
         const r1=rsi(h.map(x=>x[4]));
         for(let k=h.length-1;k>=Math.max(1,h.length-hours);k--){
           const P=h[k-1],C=h[k];
           for(const d of [1,-1]){
             if(!isSweep(P,C,d)) continue;
-            const b=await kl(s,5,{start:P[0]-2*H1,limit:400});
-            const r=setup(b,P,C,d,now); if(!r) continue;
+            const b=await kl(s,hc.ltf,{start:P[0]-2*HT,limit:400});
+            const r=setup(b,P,C,d,now,HT); if(!r) continue;
             const r5=rsi(b.map(x=>x[4]));
-            rows.push({s,...r,tm:times(b,r),rsi1:r1[k],rsi5:r5[r5.length-1],last:b[b.length-1][4],spark:b.slice(-36).map(x=>x[4])});
+            rows.push({s,...r,htf:st.f.htf,hn:hc.n,lt:hc.lt,HT,tm:times(b,r),rsi1:r1[k],rsi5:r5[r5.length-1],last:b[b.length-1][4],spark:b.slice(-36).map(x=>x[4])});
           }
         }
       }catch(e){}
@@ -275,7 +278,7 @@ function render(){
     const g1=r.rsi1!=null&&((r.d===1&&r.rsi1>=65)||(r.d===-1&&r.rsi1<=35));
     return `<button class="coin${st.sel===id?' sel':''}" data-id="${esc(id)}">
       <div><div class="c1"><strong>${esc(r.s.replace('USDT',''))}</strong>${pill(r)}</div>
-      <div class="meta"><span>sveča ${hm(r.C[0])}</span><span>RSI 1h ${rb(r.rsi1,g1)}</span><span>5m ${rb(r.rsi5,false)}</span></div></div>
+      <div class="meta"><span>${r.hn} sveča ${hm(r.C[0])}</span><span>RSI ${r.hn} ${rb(r.rsi1,g1)}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
       <div class="rr"><b>${r.rr.toFixed(1)}</b><small>R</small></div>
       <div class="st">${spill(r.stat)}${spark(r.spark)}</div></button>`}).join('');
   if(!st.sel||!rs.some(r=>r.s+r.C[0]+r.d===st.sel)) openRow(rs[0],false);
@@ -285,7 +288,8 @@ document.querySelectorAll('.stat').forEach(x=>x.addEventListener('click',()=>{st
 document.querySelectorAll('.bar .seg').forEach(sg=>{
   sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(st.f[sg.dataset.k])===b.dataset.v));
   sg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sg.querySelectorAll('button').forEach(z=>z.classList.toggle('on',z===b));
-    const k=sg.dataset.k,old=st.f[k];st.f[k]=b.dataset.v;save();if(k==='h'&&old!==b.dataset.v)scan();else render()})});
+    const k=sg.dataset.k,old=st.f[k];st.f[k]=b.dataset.v;save();if((k==='h'||k==='htf')&&old!==b.dataset.v){if(k==='htf'){st.rows=[];st.sel=null;syncHtf()}scan()}else render()})});
+function syncHtf(){const hc=HC();$('ringLbl').textContent=hc.n+' zapre čez';$('sub').textContent=`${hc.n} sweep → CISD na ${hc.lt}`;$('tf4h').hidden=st.f.htf!=='240';if(st.f.htf!=='240'&&st.tf==='240'){st.tf='60'}document.querySelectorAll('#tfs button').forEach(z=>z.classList.toggle('on',z.dataset.v===st.tf));$('list').innerHTML='<div class="empty">Skeniram '+hc.n+' sweepe …</div>'}
 function save(){try{localStorage.setItem('sc_f',JSON.stringify(st.f));localStorage.setItem('sc_tf',st.tf)}catch(e){}}
 $('scanBtn').addEventListener('click',scan);
 $('backBtn').addEventListener('click',()=>$('list').scrollIntoView({behavior:'smooth'}));
@@ -315,11 +319,11 @@ async function openRow(r,tap){
   $('cTitle').textContent=r.s.replace('USDT','');$('cPill').innerHTML=pill(r);$('cStat').innerHTML='';
   $('tvLink').hidden=false;$('tvLink').href=`https://www.tradingview.com/chart/?symbol=BYBIT:${r.s}.P`;
   if(tap&&innerWidth<980) $('detail').scrollIntoView({behavior:'smooth'});
-  const tf=st.tf, is1h=tf==='60', span={'1':3*H1,'5':6*H1,'15':16*H1,'60':72*H1}[tf];
+  const tf=st.tf, HT=r.HT||H1, is1h=+tf*60000>=HT, span={'1':3*H1,'5':6*H1,'15':16*H1,'60':72*H1,'240':480*H1}[tf];
   let b;try{b=await kl(r.s,tf,{start:r.P[0]-span/3,limit:1000})}catch(e){return}
   if(st.sel!==id||!b.length) return;
   // na 1h pokažem nivoje iz 5m (CISD je na nižjem okviru), sicer jih preračunam na izbranem okviru
-  let x=is1h?null:setup(b,r.P,r.C,r.d,Date.now());
+  let x=is1h?null:setup(b,r.P,r.C,r.d,Date.now(),HT);
   const tm=x?times(b,x):r.tm; x=x||r;
   const snap=ms=>{let t=b[0][0];for(const k of b){if(k[0]<=ms)t=k[0];else break}return T(t)};
   if(!ch) mkCharts();
@@ -337,14 +341,14 @@ async function openRow(r,tap){
   seg(x.C[0],x.tgt,'#00923a','Cilj',1);
   seg(tm.ei,x.stop,'#e00000','Stop',3);
   const up=x.d===1?'aboveBar':'belowBar',dn=x.d===1?'belowBar':'aboveBar';
-  const mk=[{time:snap(tm.ei),position:up,color:'#0050ff',shape:'circle',text:'SWEEP'},{time:snap(x.C[0]),position:dn,color:'#000',shape:'square',text:'1h sweep sveča'}];
+  const mk=[{time:snap(tm.ei),position:up,color:'#0050ff',shape:'circle',text:'SWEEP'},{time:snap(x.C[0]),position:dn,color:'#000',shape:'square',text:`${r.hn||'1h'} sweep sveča`}];
   if(tm.conf) mk.push({time:snap(tm.conf),position:up,color:'#e06a00',shape:x.d===1?'arrowDown':'arrowUp',text:'CISD potrjen'});
   if(tm.fill) mk.push({time:snap(tm.fill),position:up,color:'#000',shape:'circle',text:'limit'});
   mk.sort((a,b)=>a.time-b.time); cs.setMarkers(mk);
   ch.timeScale().applyOptions({rightOffset:innerWidth<700?6:is1h?10:18});
-  try{ch.timeScale().setVisibleRange({from:T(x.P[0]-({'1':.5,'5':1,'15':4,'60':16}[tf])*H1),to:tEnd})}catch(e){ch.timeScale().fitContent()}
+  try{ch.timeScale().setVisibleRange({from:T(x.P[0]-({'1':.5,'5':1,'15':4,'60':16,'240':96}[tf])*H1*(HT>H1&&+tf<240?2:1)),to:tEnd})}catch(e){ch.timeScale().fitContent()}
   $('cStat').innerHTML=spill(x.stat);
-  cards(r,x,is1h?'5':tf);
+  cards(r,x,is1h?(r.lt||'5m').replace('m',''):tf);
 }
 document.querySelectorAll('#tfs button').forEach(bt=>{bt.classList.toggle('on',bt.dataset.v===st.tf);bt.addEventListener('click',()=>{st.tf=bt.dataset.v;save();document.querySelectorAll('#tfs button').forEach(z=>z.classList.toggle('on',z===bt));const r=st.rows.find(z=>z.s+z.C[0]+z.d===st.sel);if(r)openRow(r,false)})});
 
@@ -353,32 +357,33 @@ function cards(r,x,tf){
   const lv=(c,p,name,txt)=>`<div class="lv"><i style="background:${c}"></i><b>${fmt(p,ref)}</b><span><em>${name}</em> – ${txt}</span></div>`;
   const pos=Math.round(50/Math.abs(x.stop-x.cisd)*x.cisd);
   const g=(v,l)=>v==null?'':`<div class="g"><div class="row"><span>${l}</span><span class="mono">${Math.round(v)}</span></div><div class="trk"><span class="knob" style="left:${Math.max(2,Math.min(98,v))}%"></span></div></div>`;
-  const note=r.rsi1==null?'':S?(r.rsi1>=65?'RSI 1h je bil visok – kupci so bili raztegnjeni, to podpira short.':r.rsi1<=45?'RSI 1h je že nizek – short ima manj prostora.':'RSI 1h je nevtralen.'):(r.rsi1<=35?'RSI 1h je bil nizek – prodajalci so bili raztegnjeni, to podpira long.':r.rsi1>=55?'RSI 1h je že visok – long ima manj prostora.':'RSI 1h je nevtralen.');
+  const note=r.rsi1==null?'':S?(r.rsi1>=65?'RSI višjega okvira je bil visok – kupci so bili raztegnjeni, to podpira short.':r.rsi1<=45?'RSI višjega okvira je že nizek – short ima manj prostora.':'RSI višjega okvira je nevtralen.'):(r.rsi1<=35?'RSI višjega okvira je bil nizek – prodajalci so bili raztegnjeni, to podpira long.':r.rsi1>=55?'RSI višjega okvira je že visok – long ima manj prostora.':'RSI višjega okvira je nevtralen.');
   $('cards').innerHTML=`
   <div class="panel"><h3>Načrt trejda</h3>
     <div class="big"><div><small>Razmerje</small><b>${x.rr.toFixed(1)}R</b></div><div><small>Pozicija pri 50 $</small><b>${pos.toLocaleString('sl-SI')} $</b></div></div>
     <ol class="steps">
       <li>${x.conf>=0?'CISD je potrjen ✓':`Počakam, da ${tf}m sveča zapre ${S?'pod':'nad'} CISD.`}</li>
-      <li>Limit ${side} na <b class="mono">${fmt(x.cisd,ref)}</b> – velja do ${hm(x.C[0]+3*H1)}.</li>
+      <li>Limit ${side} na <b class="mono">${fmt(x.cisd,ref)}</b> – velja do ${hm(x.C[0]+3*(r.HT||H1))}.</li>
       <li>Stop <b class="mono">${fmt(x.stop,ref)}</b>, cilj <b class="mono">${fmt(x.tgt,ref)}</b>.</li>
     </ol></div>
   <div class="panel"><h3>Nivoji (CISD na ${tf}m)</h3><div class="lad">
     ${lv('#e00000',x.stop,'Stop','malo za fitilom sweepa. Če cena pride sem, setup ne velja.')}
-    ${lv('#c400d6',x.lvl,'Likvidnost',`${S?'vrh':'dno'} prejšnje 1h sveče (${hm(x.P[0])}) – tu so bili stopi ${S?'shortov':'longov'}.`)}
-    ${lv('#0050ff',x.ext,'Sweep',`sveča ${hm(x.C[0])} je vzela ${S?'vrh':'dno'} in zaprla nazaj noter.`)}
+    ${lv('#c400d6',x.lvl,'Likvidnost',`${S?'vrh':'dno'} prejšnje ${r.hn||'1h'} sveče (${hm(x.P[0])}) – tu so bili stopi ${S?'shortov':'longov'}.`)}
+    ${lv('#0050ff',x.ext,'Sweep',`${r.hn||'1h'} sveča ${hm(x.C[0])} je vzela ${S?'vrh':'dno'} in zaprla nazaj noter.`)}
     ${lv('#e06a00',x.cisd,'CISD',`odpiralna cena zadnjega vala ${S?'gor':'dol'} v sweep. ${tf}m zaprtje ${S?'pod':'nad'} njim = obrat potrjen. Tu čakam ${side}.`)}
-    ${lv('#00923a',x.tgt,'Cilj','odpiralna cena prejšnje 1h sveče.')}
+    ${lv('#00923a',x.tgt,'Cilj',`odpiralna cena prejšnje ${r.hn||'1h'} sveče.`)}
   </div></div>
-  <div class="panel"><h3>RSI</h3><div class="gauge">${g(r.rsi1,'RSI 1h ob zaprtju sweep sveče')}${g(r.rsi5,'RSI 5m zdaj')}</div>
+  <div class="panel"><h3>RSI</h3><div class="gauge">${g(r.rsi1,`RSI ${r.hn||'1h'} ob zaprtju sweep sveče`)}${g(r.rsi5,`RSI ${r.lt||'5m'} zdaj`)}</div>
     <p class="gnote">${note} Pod 30 je preprodano, nad 70 pregreto.</p></div>`;
 }
 
 /* ── Ura do zaprtja in samodejni sken ── */
-function tick(){const n=Date.now(),left=H1-n%H1,m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
-  $('ringTxt').textContent=`${m}:${String(s).padStart(2,'0')}`;
-  $('ringArc').style.strokeDashoffset=(94.2*(1-left/H1)).toFixed(1);
-  if(left>H1-1500&&!st.armed){st.armed=true;setTimeout(()=>{scan();st.armed=false},20000)}
+function tick(){const HT=HC().ms,n=Date.now(),left=HT-n%HT,m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+  $('ringTxt').textContent=m>=60?`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`;
+  $('ringArc').style.strokeDashoffset=(94.2*(1-left/HT)).toFixed(1);
+  if(left>HT-1500&&!st.armed){st.armed=true;setTimeout(()=>{scan();st.armed=false},20000)}
 }
+syncHtf();
 setInterval(tick,1000);tick();
 setInterval(scan,5*60000);
 scan();
