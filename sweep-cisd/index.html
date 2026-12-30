@@ -84,18 +84,15 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <button class="stat" data-st="in"><b id="sIn">–</b><span><i class="dot" style="background:#000"></i>V trejdu</span></button>
   <button class="stat" data-st="wait"><b id="sWait">–</b><span><i class="dot" style="background:#fff"></i>Čaka CISD</span></button>
 </section>
-<div class="bt"><b>Backtest 60 dni, 40 kovancev, tveganje 50 $:</b> <span>4h sweep + trend + nivo 4 sveče + min stop 0,5 % + R ≥ 1 + stop nad wickom 5m → <em>+1.160 $</em>, 125 trejdov, PF 1,28, največji padec 755 $ (obe polovici na plusu).</span> <span>Alternativa: 4h brez trenda, a z RSI 70/30 v smeri trejda → +694 $, 34 trejdov, PF 1,6. Trend + RSI skupaj skoraj nikoli ne nastopita. 1h: nobena kombinacija ni bila stabilna – uporabljaj previdno.</span></div>
+<div class="bt"><b>Backtest 60 dni, 40 kovancev, tveganje 50 $ (stop nad wickom 5m):</b> <span><em>4h + RSI 30/70 (brez trenda) + nivo 4 sveče</em> → +645 $, 44 trejdov, PF 1,48 (obe polovici na plusu).</span> <span>4h + trend + nivo 4 sveče → +419 $, 192 trejdov, PF 1,07. 1h: nobena kombinacija ni bila stabilna.</span></div>
 <div class="bar">
   <div class="grp"><span class="lbl">Sweep</span><div class="seg" data-k="htf"><button data-v="60">1h</button><button data-v="240">4h</button></div></div>
   <div class="grp"><span class="lbl">Smer</span><div class="seg" data-k="dir"><button data-v="0">Vse</button><button data-v="1">Short</button><button data-v="-1">Long</button></div></div>
-  <div class="grp"><span class="lbl">Min R</span><div class="seg" data-k="rr"><button data-v="0">Vse</button><button data-v="1">1</button><button data-v="1.5">1,5</button><button data-v="2">2</button></div></div>
   <div class="grp"><span class="lbl">Sveč nazaj</span><div class="seg" data-k="h"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="6">6</button></div></div>
   <div class="grp"><span class="lbl">Trend</span><div class="seg" data-k="trend"><button data-v="1">Z trendom</button><button data-v="0">Vse</button></div></div>
   <div class="grp"><span class="lbl">Nivo</span><div class="seg" data-k="lvl"><button data-v="1">vsak</button><button data-v="4">4 sveče</button><button data-v="6">6 sveč</button></div></div>
-  <div class="grp"><span class="lbl">Min stop</span><div class="seg" data-k="ms"><button data-v="0">0</button><button data-v="0.3">0,3 %</button><button data-v="0.5">0,5 %</button></div></div>
-  <div class="grp"><span class="lbl">Stop nad</span><div class="seg" data-k="stop"><button data-v="sweep">wick sweepa</button><button data-v="lh5">wick 5m</button><button data-v="lh15">wick 15m</button></div></div>
-  <div class="grp"><span class="lbl">RSI</span><div class="seg" data-k="rsi"><button data-v="0">Vse</button><button data-v="65">OB/OS 65/35</button><button data-v="70">OB/OS 70/30</button></div></div>
-  <div class="grp"><span class="lbl">Razvrsti</span><div class="seg" data-k="sort"><button data-v="new">Najnovejše</button><button data-v="rr">R</button><button data-v="rsi">RSI</button><button data-v="dist">Do limita</button></div></div>
+  <div class="grp"><span class="lbl">RSI</span><div class="seg" data-k="rsi"><button data-v="0">Vse</button><button data-v="70">OB/OS 30/70</button></div></div>
+  <div class="grp"><span class="lbl">Razvrsti</span><div class="seg" data-k="sort"><button data-v="new">Najnovejše</button><button data-v="rsi">RSI</button><button data-v="dist">Do limita</button></div></div>
   <div class="grp"><span class="lbl">Prikaži</span><div class="seg" data-k="show"><button data-v="fresh">Sveže</button><button data-v="live">Aktualne</button><button data-v="all">Vse</button></div></div>
 </div>
 
@@ -104,7 +101,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 @media(max-width:980px){.main{grid-template-columns:1fr}}
 .list{display:grid;gap:10px;max-height:calc(100vh - 250px);overflow:auto;padding:2px 4px 6px 2px;scrollbar-width:thin}
 @media(max-width:980px){.list{max-height:none}}
-.coin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;width:100%;text-align:left;padding:14px 16px;border-radius:var(--r);background:var(--card);box-shadow:var(--sh);border:2px solid transparent;transition:transform .15s,border-color .15s,background .15s}
+.coin{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 12px;width:100%;text-align:left;padding:14px 16px;border-radius:var(--r);background:var(--card);box-shadow:var(--sh);border:2px solid transparent;transition:transform .15s,border-color .15s,background .15s}
 .coin:hover{transform:translateY(-1px);background:var(--card2)}
 .coin.sel{border-color:var(--ink);background:var(--card2)}
 .c1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -187,7 +184,7 @@ const $=id=>document.getElementById(id);
 const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all',trend:'1',lvl:'4',ms:'0.5',stop:'lh5',rsi:'0',sort:'new'},busy:false};
 const HTFS={'60':{ms:H1,n:'1h',ltf:'5',lt:'5m',trTf:'240',trMs:4*H1,trLen:50,trN:'4h EMA50'},'240':{ms:4*H1,n:'4h',ltf:'15',lt:'15m',trTf:'D',trMs:24*H1,trLen:20,trN:'1D EMA20'}};
 const HC=()=>HTFS[st.f.htf]||HTFS['60'];
-try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
+try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;Object.assign(st.f,{stop:'lh5',rr:'0',ms:'0'});if(st.f.rsi!=='0')st.f.rsi='70';if(st.f.sort==='rr')st.f.sort='new';st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
 st.seen=new Map();
 const dps=ref=>ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7;
 const fmt=(v,ref)=>(+v).toFixed(dps(ref||v));
@@ -301,7 +298,7 @@ async function scan(){
 }
 
 const FRESH=new Set(['wait','conf']);
-function base(){const f=st.f;return st.rows.filter(r=>r.mode===f.stop&&(!+f.dir||r.d===+f.dir)&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(f.show==='fresh'?r.fresh&&FRESH.has(r.stat)&&!r.far:f.show==='live'?LIVE.has(r.stat):true));}
+function base(){const f=st.f;return st.rows.filter(r=>r.mode===f.stop&&(!+f.dir||r.d===+f.dir)&&r.dom>=+f.lvl&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(f.show==='fresh'?r.fresh&&FRESH.has(r.stat)&&!r.far:f.show==='live'?LIVE.has(r.stat):true));}
 // RSI v smeri trejda: short = pregreto (≥ meja), long = preprodano (≤ 100 − meja)
 function rsiOk(r,th){th=+th;if(!th)return true;if(r.rsi1==null)return false;return r.d===1?r.rsi1>=th:r.rsi1<=100-th}
 const ext=r=>r.rsi1==null?-1:(r.d===1?r.rsi1:100-r.rsi1);
@@ -324,8 +321,7 @@ function render(){
     const g1=r.rsi1!=null&&((r.d===1&&r.rsi1>=65)||(r.d===-1&&r.rsi1<=35));
     return `<button class="coin${st.sel===id?' sel':''}" data-id="${esc(id)}">
       <div><div class="c1"><strong>${esc(r.s.replace('USDT',''))}</strong>${pill(r)}</div>
-      <div class="meta">${r.fresh?`<span class="fr">● sveže · pred ${ago(r.closeT)}</span>`:''}<span>${r.hn} sveča ${hm(r.C[0])}</span><span>${r.trendOk?'trend ✓':'trend ✗'}</span><span>nivo ${r.dom}×${r.hn}</span><span>stop ${r.stopPct.toFixed(2).replace('.',',')} %</span>${r.far?'<span class="far">daleč</span>':''}${r.stat==='conf'||r.stat==='wait'?`<span>do limita <b class="mono">${r.dist<=0?'zadet':r.dist.toFixed(2).replace('.',',')+' %'}</b></span>`:''}<span>RSI ${r.hn} ${rb(r.rsi1,g1)}${r.rsi1>=70?' <b class="ob">pregreto</b>':r.rsi1!=null&&r.rsi1<=30?' <b class="os">preprodano</b>':''}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
-      <div class="rr"><b>${r.rr.toFixed(1)}</b><small>R</small></div>
+      <div class="meta">${r.fresh?`<span class="fr">● sveže · pred ${ago(r.closeT)}</span>`:''}<span>${r.hn} sveča ${hm(r.C[0])}</span><span>${r.trendOk?'trend ✓':'trend ✗'}</span><span>nivo ${r.dom}×${r.hn}</span>${r.far?'<span class="far">daleč</span>':''}${r.stat==='conf'||r.stat==='wait'?`<span>do limita <b class="mono">${r.dist<=0?'zadet':r.dist.toFixed(2).replace('.',',')+' %'}</b></span>`:''}<span>RSI ${r.hn} ${rb(r.rsi1,g1)}${r.rsi1>=70?' <b class="ob">pregreto</b>':r.rsi1!=null&&r.rsi1<=30?' <b class="os">preprodano</b>':''}</span><span>${r.lt} ${rb(r.rsi5,false)}</span></div></div>
       <div class="st">${spill(r.stat)}${spark(r.spark)}</div></button>`}).join('');
   if(!st.sel||!rs.some(r=>key(r)===st.sel)) openRow(rs[0],false);
 }
@@ -426,9 +422,9 @@ function cards(r,x,tf){
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.5)}catch(e){}}
 function notifyNew(){
   const msgs=[];
-  st.rows.filter(r=>{const f=st.f;return r.mode===f.stop&&r.fresh&&FRESH.has(r.stat)&&!r.far&&r.rr>=+f.rr&&r.dom>=+f.lvl&&r.stopPct>=+f.ms&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(!+f.dir||r.d===+f.dir)}).forEach(r=>{const id=key(r),old=st.seen.get(id);
-    if(old===undefined&&st.seen.size) msgs.push(`${r.s.replace('USDT','')} ${r.d===1?'SHORT':'LONG'} – svež ${r.hn} sweep, ${STAT[r.stat]}, ${r.rr.toFixed(1)}R`);
-    else if(old==='wait'&&r.stat==='conf') msgs.push(`${r.s.replace('USDT','')} – CISD potrjen, limit ${fmt(r.cisd,r.cisd)} (${r.rr.toFixed(1)}R)`);
+  st.rows.filter(r=>{const f=st.f;return r.mode===f.stop&&r.fresh&&FRESH.has(r.stat)&&!r.far&&r.dom>=+f.lvl&&(f.trend!=='1'||r.trendOk)&&rsiOk(r,f.rsi)&&(!+f.dir||r.d===+f.dir)}).forEach(r=>{const id=key(r),old=st.seen.get(id);
+    if(old===undefined&&st.seen.size) msgs.push(`${r.s.replace('USDT','')} ${r.d===1?'SHORT':'LONG'} – svež ${r.hn} sweep, ${STAT[r.stat]}`);
+    else if(old==='wait'&&r.stat==='conf') msgs.push(`${r.s.replace('USDT','')} – CISD potrjen, limit ${fmt(r.cisd,r.cisd)}`);
     st.seen.set(id,r.stat)});
   if(!st.seen.size) st.seen.set('_',1);
   if(!st.notify||!msgs.length) return;
