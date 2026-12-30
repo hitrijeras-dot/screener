@@ -21,3 +21,14 @@ Juretov setup: zaprta **1h sveča vzame vrh/dno prejšnje 1h sveče in zapre naz
 - Samodejni sken 20 s po zaprtju vsake HTF sveče in vsakih 5 min.
 - 30. 12. 2026: izbira Sweep 1h ali 4h. Pri 4h se CISD išče na 15m (pri 1h na 5m), limit velja 2 HTF sveči (8 h), RSI 4h/15m, graf tudi 4h. TV indikator: višji okvir = 240 v nastavitvah.
 - 30. 12. 2026: privzeti prikaz **Sveže** = sweep iz zadnje zaprte HTF sveče, status čaka CISD ali CISD potrjen (limit še ni zadet); kartica kaže starost (pred X min) in oddaljenost cene do limita. CISD se šteje samo na **zaprti** sveči nižjega okvira (odprta sveča se odreže pred `setup`, jedro ostane enako). Zvonček 🔔 = zvok + obvestilo brskalnika za nov svež sweep ali wait→conf (deluje, ko je aplikacija odprta). Odprt graf se osveži vsako minuto brez premika pogleda.
+
+## Backtest 2 (30. 12. 2026, 60 dni, top 40 perpov, 324 kombinacij, tveganje 50 $, provizije)
+- 1h brez filtrov: 3360 trejdov, −21.613 $. 4h brez filtrov: 840 trejdov, −5.803 $.
+- **Najboljše in stabilno (obe polovici na plusu): 4h sweep + trend (1D EMA20) + nivo 4 sveče (P vrh/dno = najvišji/najnižji zadnjih 4 4h sveč) + min stop 0,5 % + R ≥ 1 + stop nad wickom 5m** → 125 trejdov, +1.160 $, PF 1,28, DD 755 $, win 38 %. Soseščina (nivo 4–6, min stop 0,4–0,5 %) tudi na plusu.
+- Stop: wick 5m (zadnji vrh med sweepom in CISD) ≈ wick sweepa (+1.081 $); wick 15m slabše (+449 $).
+- 1h: najboljše (trend 4h EMA50, nivo 12, min stop 0,5 %, R ≥ 1,5, wick 5m) +792 $, a druga polovica minus → ni stabilno.
+- Opozorilo: veliko kombinacij = nevarnost prilagajanja; december je bil skoraj ravna črta.
+
+## Filtri v aplikaciji in indikatorju (privzeto po backtestu)
+- Trend (1h → 4h EMA50, 4h → 1D EMA20, zadnja zaprta sveča), Nivo N sveč (privzeto 4), Min stop 0,5 %, Min R 1, Stop nad: wick sweepa / wick 5m / wick 15m (privzeto 5m). V indikatorju: "Wick zadnjega vrha (graf)" = wick na okviru grafa.
+- Aplikacija za vsak sweep izračuna vse tri stope (vrstice z `mode`), filter izbere eno.

@@ -3,10 +3,14 @@ indicator("Sweep CISD [Jure]", shorttitle = "Sweep CISD", overlay = true, max_li
 
 // ── Nastavitve ─────────────────────────────────────────────
 htf      = input.timeframe("60", "Višji okvir (sweep sveča)")
-minPen   = input.float(0.0, "Min. prebitje nivoja (%)", step = 0.01)
 needOpp  = input.bool(true, "Sweep sveča mora biti nasprotne barve")
 needBody = input.bool(true, "Zaprtje mora biti v telesu prejšnje sveče")
-stopBuf  = input.float(0.10, "Stop za fitilom (%)", step = 0.05)
+stopMode = input.string("Wick zadnjega vrha (graf)", "Stop nad", options = ["Wick sweepa", "Wick zadnjega vrha (graf)"], tooltip = "Wick zadnjega vrha/dna na okviru grafa med sweepom in CISD (graf 5m = wick 5m, graf 15m = wick 15m).")
+stopBuf  = input.float(0.10, "Stop za wickom (%)", step = 0.05)
+trendOn  = input.bool(true, "Filter trenda (1h → 4h EMA50, 4h → 1D EMA20)", group = "Filtri iz backtesta")
+lvlN     = input.int(4, "Nivo: vrh/dno zadnjih N HTF sveč", minval = 1, group = "Filtri iz backtesta")
+minStop  = input.float(0.5, "Min. stop (%)", step = 0.1, group = "Filtri iz backtesta")
+minRR    = input.float(1.0, "Min. R", step = 0.5, group = "Filtri iz backtesta")
 maxHtf   = input.int(2, "Setup velja št. HTF sveč", minval = 1)
 showTxt  = input.bool(true, "Razlaga ob nivojih (za začetnike)")
 showS    = input.bool(true, "Kaži SHORT setupe")
@@ -18,25 +22,33 @@ cTgt     = input.color(color.lime,    "Barva: cilj")
 cStop    = input.color(color.red,     "Barva: stop")
 
 if timeframe.in_seconds() >= timeframe.in_seconds(htf)
-    runtime.error("Graf daj na nižji okvir od višjega (npr. 5m ali 15m pri 1h).")
+    runtime.error("Graf daj na nižji okvir od višjega (npr. 5m pri 1h, 15m pri 4h).")
 
 f_tfName(string tf) =>
     s = timeframe.in_seconds(tf)
     s >= 86400 ? str.tostring(math.round(s / 86400)) + "D" : s >= 3600 ? str.tostring(math.round(s / 3600)) + "h" : str.tostring(math.round(s / 60)) + "m"
 
-H  = f_tfName(htf)
-L  = f_tfName(timeframe.period)
+H   = f_tfName(htf)
+L   = f_tfName(timeframe.period)
+useLH = stopMode == "Wick zadnjega vrha (graf)"
 
 // ── Zaprti HTF sveči: P = prejšnja, C = sweep sveča ───────
-[pO, pH, pL, pC, pT, cO, cH, cL, cC, cT] = request.security(syminfo.tickerid, htf, [open[2], high[2], low[2], close[2], time[2], open[1], high[1], low[1], close[1], time[1]], lookahead = barmerge.lookahead_on)
+[pO, pH, pL, pC, pT, cO, cH, cL, cC, cT, hiN, loN] = request.security(syminfo.tickerid, htf, [open[2], high[2], low[2], close[2], time[2], open[1], high[1], low[1], close[1], time[1], ta.highest(high, lvlN)[2], ta.lowest(low, lvlN)[2]], lookahead = barmerge.lookahead_on)
+trTf  = timeframe.in_seconds(htf) <= 3600 ? "240" : "D"
+trLen = timeframe.in_seconds(htf) <= 3600 ? 50 : 20
+[trC, trE] = request.security(syminfo.tickerid, trTf, [close[1], ta.ema(close, trLen)[1]], lookahead = barmerge.lookahead_on)
 
 bool newHtf = not na(cT) and not na(cT[1]) and cT != cT[1]
 int  htfMs  = timeframe.in_seconds(htf) * 1000
 
-bool shortSweep = cH > pH and cC < pH and cC > pL and (not needOpp or (pC > pO and cC < cO)) and (not needBody or (cC < pC and cC > pO)) and (cH - pH) / pH * 100 >= minPen
-bool longSweep  = cL < pL and cC > pL and cC < pH and (not needOpp or (pC < pO and cC > cO)) and (not needBody or (cC > pC and cC < pO)) and (pL - cL) / pL * 100 >= minPen
+bool shortSweep = cH > pH and cC < pH and cC > pL and (not needOpp or (pC > pO and cC < cO)) and (not needBody or (cC < pC and cC > pO))
+bool longSweep  = cL < pL and cC > pL and cC < pH and (not needOpp or (pC < pO and cC > cO)) and (not needBody or (cC > pC and cC < pO))
+bool sigS = pH >= hiN
+bool sigL = pL <= loN
+bool trS  = not trendOn or (not na(trE) and trC < trE)
+bool trL  = not trendOn or (not na(trE) and trC > trE)
 
-// ── Iskanje ekstrema, CISD in začetka likvidnosti na nižjem okviru ──
+// ── Ekstrem, CISD, potrditev, zadnji vrh po sweepu, začetek likvidnosti ──
 f_scan(int dir, int fromT, int prevT, float lvl) =>
     float ext = na
     int   ei  = na
@@ -61,8 +73,11 @@ f_scan(int dir, int fromT, int prevT, float lvl) =>
             j += 1
     float cisd = na(ei) ? na : open[j]
     int conf = na
+    float lh = na   // zadnji vrh (short) / dno (long) med sweepom in potrditvijo
     if not na(ei) and ei > 1
         for k = ei - 1 to 1
+            float v = dir == 1 ? high[k] : low[k]
+            lh := na(lh) ? v : dir == 1 ? math.max(lh, v) : math.min(lh, v)
             if dir == 1 ? close[k] < cisd : close[k] > cisd
                 conf := k
                 break
@@ -72,85 +87,127 @@ f_scan(int dir, int fromT, int prevT, float lvl) =>
             break
         if time[i] < fromT and (dir == 1 ? high[i] >= lvl : low[i] <= lvl)
             li := i
-    [ext, ei, j, cisd, conf, li]
+    [ext, ei, j, cisd, conf, li, lh]
 
 f_lab(int x, float y, string txt, color c, string tip) =>
     label.new(x, y, txt, style = label.style_label_left, color = color.new(color.black, 25), textcolor = c, size = size.small, textalign = text.align_left, tooltip = tip)
+
+f_stop(int dir, float lh, float inv, float cisd) =>
+    float s2 = na(lh) ? na : dir == 1 ? lh * (1 + stopBuf / 100) : lh * (1 - stopBuf / 100)
+    bool ok = not na(s2) and (dir == 1 ? s2 > cisd and s2 < inv : s2 < cisd and s2 > inv)
+    useLH and ok ? s2 : inv
+
+f_txtStop(int dir, float stop, float cisd, bool lhUsed) =>
+    str.tostring(stop, format.mintick) + "  STOP " + str.tostring(math.abs(stop - cisd) / cisd * 100, "#.##") + " %" + (showTxt ? (lhUsed ? " (nad wickom zadnjega vrha " + L + ")" : " (nad wickom sweepa)") : "")
 
 // ── Aktivni setupi ────────────────────────────────────────
 type Setup
     int   dir
     float cisd
-    float ext
+    float inv
     float stop
     float tgt
+    float lh
     bool  conf
     int   expT
+    line  lnStop
+    label lbStop
+    label lbCisd
+    array<line>  lns
+    array<label> lbs
 
 var array<Setup> act = array.new<Setup>()
 bool cisdS = false
 bool cisdL = false
 
+f_kill(Setup s) =>
+    for l in s.lns
+        line.delete(l)
+    for b in s.lbs
+        label.delete(b)
+
 if newHtf
     for d = 0 to 1
         int  dir = d == 0 ? 1 : -1
-        bool ok  = dir == 1 ? (shortSweep and showS) : (longSweep and showL)
+        bool ok  = dir == 1 ? (shortSweep and showS and sigS and trS) : (longSweep and showL and sigL and trL)
         if ok
             float lvl = dir == 1 ? pH : pL
-            [ext, ei, j, cisd, conf, li] = f_scan(dir, cT, pT, lvl)
+            [ext, ei, j, cisd, conf, li, lh] = f_scan(dir, cT, pT, lvl)
             if not na(ei)
-                float stop = dir == 1 ? ext * (1 + stopBuf / 100) : ext * (1 - stopBuf / 100)
+                float inv  = dir == 1 ? ext * (1 + stopBuf / 100) : ext * (1 - stopBuf / 100)
                 float tgt  = pO
+                bool  isConf = not na(conf)
+                float stop = isConf ? f_stop(dir, lh, inv, cisd) : inv
                 float rr   = math.abs(stop - cisd) > 0 ? math.abs(cisd - tgt) / math.abs(stop - cisd) : 0.0
-                string side = dir == 1 ? "SHORT" : "LONG"
-                int x2 = bar_index + 70
-                int xa = bar_index + 3
-                int xb = bar_index + 35
-                int xl = na(li) ? bar_index - ei : bar_index - li
-                // likvidnost
-                line.new(xl, lvl, x2, lvl, color = cLiq, width = 2)
-                f_lab(xb, lvl, str.tostring(lvl, format.mintick) + (showTxt ? "  " + (dir == 1 ? "Vrh" : "Dno") + " prejšnje " + H + " sveče = likvidnost\n(tu so bili stopi " + (dir == 1 ? "shortov" : "longov") + ")" : "  likvidnost"), cLiq, "Nivo, ki ga je sweep sveča vzela.")
-                // sweep
-                label.new(bar_index - ei, ext, "SWEEP" + (showTxt ? "\ncena vzela " + (dir == 1 ? "vrh" : "dno") + " in se vrnila" : ""), style = dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cSw, 80), textcolor = cSw, size = size.small)
-                // CISD
-                line.new(bar_index - j, cisd, x2, cisd, color = cCisd, width = 2)
-                f_lab(xa, cisd, str.tostring(cisd, format.mintick) + "  CISD · " + str.tostring(rr, "#.#") + "R" + (showTxt ? "\nOdpiralna cena zadnjega vala " + (dir == 1 ? "gor" : "dol") + " v sweep.\n" + L + " zaprtje " + (dir == 1 ? "pod" : "nad") + " njim = obrat potrjen.\nTu čakam " + side + " (limit na povratek)" : ""), cCisd, "Limit na povratek v ta nivo.")
-                // cilj in stop
-                line.new(bar_index - ei, tgt, x2, tgt, color = cTgt, style = line.style_dashed)
-                f_lab(dir == 1 ? xb : xa, tgt, str.tostring(tgt, format.mintick) + (showTxt ? "  CILJ = odpiralna cena prejšnje " + H + " sveče" : "  CILJ"), cTgt, "Cilj trejda.")
-                line.new(bar_index - ei, stop, x2, stop, color = cStop, style = line.style_dotted)
-                f_lab(dir == 1 ? xa : xb, stop, str.tostring(stop, format.mintick) + (showTxt ? "  STOP (malo za fitilom sweepa)" : "  STOP"), cStop, "Stop za ekstremom sweepa.")
-                bool isConf = not na(conf)
-                if isConf
-                    label.new(bar_index - conf, dir == 1 ? high[conf] : low[conf], "CISD potrjen", style = dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cCisd, 70), textcolor = cCisd, size = size.tiny)
-                act.push(Setup.new(dir, cisd, ext, stop, tgt, isConf, cT + htfMs * (1 + maxHtf)))
-                alert(syminfo.ticker + ": " + H + " sweep " + (dir == 1 ? "vrha → SHORT" : "dna → LONG") + " | CISD " + str.tostring(cisd, format.mintick) + (isConf ? " (že potrjen)" : " (čakam potrditev)") + " | cilj " + str.tostring(tgt, format.mintick) + " | " + str.tostring(rr, "#.#") + "R", alert.freq_once_per_bar)
+                bool  pass = not isConf or (rr >= minRR and math.abs(stop - cisd) / cisd * 100 >= minStop)
+                if (dir == 1 ? (cisd < inv and tgt < cisd) : (cisd > inv and tgt > cisd)) and pass
+                    string side = dir == 1 ? "SHORT" : "LONG"
+                    int x2 = bar_index + 70
+                    int xa = bar_index + 3
+                    int xb = bar_index + 35
+                    int xl = na(li) ? bar_index - ei : bar_index - li
+                    array<line>  lns = array.new<line>()
+                    array<label> lbs = array.new<label>()
+                    lns.push(line.new(xl, lvl, x2, lvl, color = cLiq, width = 2))
+                    lbs.push(f_lab(xb, lvl, str.tostring(lvl, format.mintick) + (showTxt ? "  " + (dir == 1 ? "Vrh" : "Dno") + " prejšnje " + H + " sveče = likvidnost\n(tu so bili stopi " + (dir == 1 ? "shortov" : "longov") + ")" : "  likvidnost"), cLiq, "Nivo, ki ga je sweep sveča vzela."))
+                    lbs.push(label.new(bar_index - ei, ext, "SWEEP" + (showTxt ? "\ncena vzela " + (dir == 1 ? "vrh" : "dno") + " in se vrnila" : ""), style = dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cSw, 80), textcolor = cSw, size = size.small))
+                    lns.push(line.new(bar_index - j, cisd, x2, cisd, color = cCisd, width = 2))
+                    label lbC = f_lab(xa, cisd, str.tostring(cisd, format.mintick) + "  CISD · " + str.tostring(rr, "#.#") + "R" + (showTxt ? "\nOdpiralna cena zadnjega vala " + (dir == 1 ? "gor" : "dol") + " v sweep.\n" + L + " zaprtje " + (dir == 1 ? "pod" : "nad") + " njim = obrat potrjen.\nTu čakam " + side + " (limit na povratek)" : ""), cCisd, "Limit na povratek v ta nivo.")
+                    lbs.push(lbC)
+                    lns.push(line.new(bar_index - ei, tgt, x2, tgt, color = cTgt, style = line.style_dashed))
+                    lbs.push(f_lab(dir == 1 ? xb : xa, tgt, str.tostring(tgt, format.mintick) + (showTxt ? "  CILJ = odpiralna cena prejšnje " + H + " sveče" : "  CILJ"), cTgt, "Cilj trejda."))
+                    line lnS = line.new(bar_index - ei, stop, x2, stop, color = cStop, style = line.style_dotted)
+                    lns.push(lnS)
+                    label lbS = f_lab(dir == 1 ? xa : xb, stop, f_txtStop(dir, stop, cisd, stop != inv), cStop, "Stop.")
+                    lbs.push(lbS)
+                    if isConf
+                        lbs.push(label.new(bar_index - conf, dir == 1 ? high[conf] : low[conf], "CISD potrjen", style = dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cCisd, 70), textcolor = cCisd, size = size.tiny))
+                    float lhNow = lh
+                    if not isConf and ei > 1
+                        for k = ei - 1 to 1
+                            float v = dir == 1 ? high[k] : low[k]
+                            lhNow := na(lhNow) ? v : dir == 1 ? math.max(lhNow, v) : math.min(lhNow, v)
+                    act.push(Setup.new(dir, cisd, inv, stop, tgt, lhNow, isConf, cT + htfMs * (1 + maxHtf), lnS, lbS, lbC, lns, lbs))
+                    alert(syminfo.ticker + ": " + H + " sweep " + (dir == 1 ? "vrha → SHORT" : "dna → LONG") + " | CISD " + str.tostring(cisd, format.mintick) + (isConf ? " (že potrjen)" : " (čakam potrditev)") + " | cilj " + str.tostring(tgt, format.mintick) + " | " + str.tostring(rr, "#.#") + "R", alert.freq_once_per_bar)
 
-// ── Sledenje: potrditev CISD, cilj, neveljavno ────────────
 if act.size() > 0
     for i = act.size() - 1 to 0
         Setup s = act.get(i)
         bool remove = false
+        if not s.conf
+            s.lh := na(s.lh) ? (s.dir == 1 ? high : low) : s.dir == 1 ? math.max(s.lh, high) : math.min(s.lh, low)
         if not s.conf and (s.dir == 1 ? close < s.cisd : close > s.cisd)
             s.conf := true
-            label.new(bar_index, s.dir == 1 ? high : low, "CISD potrjen", style = s.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cCisd, 70), textcolor = cCisd, size = size.tiny)
-            if s.dir == 1
-                cisdS := true
+            s.stop := f_stop(s.dir, s.lh, s.inv, s.cisd)
+            float rr = math.abs(s.cisd - s.tgt) / math.abs(s.stop - s.cisd)
+            if rr < minRR or math.abs(s.stop - s.cisd) / s.cisd * 100 < minStop
+                f_kill(s)
+                remove := true
             else
-                cisdL := true
-            alert(syminfo.ticker + ": CISD potrjen → " + (s.dir == 1 ? "SHORT" : "LONG") + " limit " + str.tostring(s.cisd, format.mintick) + ", cilj " + str.tostring(s.tgt, format.mintick) + ", stop " + str.tostring(s.stop, format.mintick), alert.freq_once_per_bar_close)
-        if s.dir == 1 ? high > s.stop : low < s.stop
-            label.new(bar_index, s.dir == 1 ? high : low, "✖ neveljavno", style = s.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cStop, 75), textcolor = cStop, size = size.tiny)
-            remove := true
-        else if s.conf and (s.dir == 1 ? low <= s.tgt : high >= s.tgt)
-            label.new(bar_index, s.dir == 1 ? low : high, "✔ cilj", style = s.dir == 1 ? label.style_label_up : label.style_label_down, color = color.new(cTgt, 75), textcolor = cTgt, size = size.tiny)
-            remove := true
-        else if time > s.expT
-            remove := true
+                line.set_y1(s.lnStop, s.stop)
+                line.set_y2(s.lnStop, s.stop)
+                label.set_y(s.lbStop, s.stop)
+                label.set_text(s.lbStop, f_txtStop(s.dir, s.stop, s.cisd, s.stop != s.inv))
+                label.set_text(s.lbCisd, str.tostring(s.cisd, format.mintick) + "  CISD · " + str.tostring(rr, "#.#") + "R" + (showTxt ? "\nObrat potrjen – tu čakam " + (s.dir == 1 ? "SHORT" : "LONG") + " (limit na povratek)" : ""))
+                s.lbs.push(label.new(bar_index, s.dir == 1 ? high : low, "CISD potrjen", style = s.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cCisd, 70), textcolor = cCisd, size = size.tiny))
+                if s.dir == 1
+                    cisdS := true
+                else
+                    cisdL := true
+                alert(syminfo.ticker + ": CISD potrjen → " + (s.dir == 1 ? "SHORT" : "LONG") + " limit " + str.tostring(s.cisd, format.mintick) + ", cilj " + str.tostring(s.tgt, format.mintick) + ", stop " + str.tostring(s.stop, format.mintick) + " (" + str.tostring(rr, "#.#") + "R)", alert.freq_once_per_bar_close)
+        if not remove
+            if s.dir == 1 ? high > s.stop : low < s.stop
+                label.new(bar_index, s.dir == 1 ? high : low, s.conf ? "✖ stop" : "✖ neveljavno", style = s.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(cStop, 75), textcolor = cStop, size = size.tiny)
+                remove := true
+            else if s.conf and (s.dir == 1 ? low <= s.tgt : high >= s.tgt)
+                label.new(bar_index, s.dir == 1 ? low : high, "✔ cilj", style = s.dir == 1 ? label.style_label_up : label.style_label_down, color = color.new(cTgt, 75), textcolor = cTgt, size = size.tiny)
+                remove := true
+            else if time > s.expT
+                remove := true
         if remove
             act.remove(i)
 
-alertcondition(newHtf and shortSweep, "Sweep vrha (SHORT)", "{{ticker}}: sweep vrha na višjem okviru – poglej CISD na nižjem")
-alertcondition(newHtf and longSweep,  "Sweep dna (LONG)",   "{{ticker}}: sweep dna na višjem okviru – poglej CISD na nižjem")
+alertcondition(newHtf and shortSweep and sigS and trS, "Sweep vrha (SHORT)", "{{ticker}}: sweep vrha na višjem okviru – poglej CISD na nižjem")
+alertcondition(newHtf and longSweep and sigL and trL,  "Sweep dna (LONG)",   "{{ticker}}: sweep dna na višjem okviru – poglej CISD na nižjem")
 alertcondition(cisdS, "CISD potrjen SHORT", "{{ticker}}: CISD potrjen – SHORT limit na povratek")
 alertcondition(cisdL, "CISD potrjen LONG",  "{{ticker}}: CISD potrjen – LONG limit na povratek")
