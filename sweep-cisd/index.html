@@ -68,6 +68,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
 .stat b{display:block;font:800 30px/1 var(--body);letter-spacing:-.03em}
 .stat span{font-size:13px;color:var(--muted);font-weight:500}
 .stat .dot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #000;margin-right:6px;vertical-align:1px}
+.bt summary{cursor:pointer;font-weight:600;color:var(--muted)}.bt[open] summary{margin-bottom:6px}
 .bt{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--card);font-size:13.5px;box-shadow:var(--sh)}.bt em{font-style:normal;font-weight:800;background:var(--up);padding:0 5px;border-radius:4px}.bt span{display:inline}
 .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:16px 0}
 .seg{display:inline-flex;padding:4px;border-radius:12px;background:var(--soft);gap:2px}
@@ -84,7 +85,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #0050ff;outline-offset:2p
   <button class="stat" data-st="in"><b id="sIn">–</b><span><i class="dot" style="background:#000"></i>V trejdu</span></button>
   <button class="stat" data-st="wait"><b id="sWait">–</b><span><i class="dot" style="background:#fff"></i>Čaka CISD</span></button>
 </section>
-<div class="bt"><b>Backtest 60 dni, 40 kovancev, tveganje 50 $ (stop nad wickom 5m):</b> <span><em>4h + RSI 30/70 (brez trenda) + nivo 4 sveče</em> → +645 $, 44 trejdov, PF 1,48 (obe polovici na plusu).</span> <span>4h + trend + nivo 4 sveče → +419 $, 192 trejdov, PF 1,07. 1h: nobena kombinacija ni bila stabilna.</span></div>
+<details class="bt"><summary>Iz backtesta (neobvezno): katera nastavitev je bila najboljša</summary><b>Backtest 60 dni, 40 kovancev, tveganje 50 $ (stop nad wickom 5m):</b> <span><em>4h + RSI 30/70 (brez trenda) + nivo 4 sveče</em> → +645 $, 44 trejdov, PF 1,48 (obe polovici na plusu).</span> <span>4h + trend + nivo 4 sveče → +419 $, 192 trejdov, PF 1,07. 1h: nobena kombinacija ni bila stabilna.</span></details>
 <div class="bar">
   <div class="grp"><span class="lbl">Sweep</span><div class="seg" data-k="htf"><button data-v="60">1h</button><button data-v="240">4h</button></div></div>
   <div class="grp"><span class="lbl">Smer</span><div class="seg" data-k="dir"><button data-v="0">Vse</button><button data-v="1">Short</button><button data-v="-1">Long</button></div></div>
@@ -181,10 +182,10 @@ const API='https://api.bybit.com/v5/market/';
 const EXC=new Set('AAPL COIN GOOGL TSLA NVDA SAMSUNG MSTR HOOD AMZN META MSFT SNDK CRCL CRWV XAU XAG PAXG XAUT SPX QQQ NFLX AMD PLTR BABA INTC ORCL MU AVGO USDC USDE USAR SOXL SOXS SKHYNIX SPCX KORU CL BZ NG HG'.split(' '));
 const H1=3600000, TZ=-new Date().getTimezoneOffset()*60;
 const $=id=>document.getElementById(id);
-const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all',trend:'1',lvl:'4',ms:'0.5',stop:'lh5',rsi:'0',sort:'new'},busy:false};
+const st={rows:[],sel:null,tf:'5',f:{htf:'60',dir:'0',rr:'1',h:'2',show:'fresh',st:'all',trend:'0',lvl:'1',ms:'0',stop:'lh5',rsi:'0',sort:'new'},busy:false};
 const HTFS={'60':{ms:H1,n:'1h',ltf:'5',lt:'5m',trTf:'240',trMs:4*H1,trLen:50,trN:'4h EMA50'},'240':{ms:4*H1,n:'4h',ltf:'15',lt:'15m',trTf:'D',trMs:24*H1,trLen:20,trN:'1D EMA20'}};
 const HC=()=>HTFS[st.f.htf]||HTFS['60'];
-try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;Object.assign(st.f,{stop:'lh5',rr:'0',ms:'0'});if(st.f.rsi!=='0')st.f.rsi='70';if(st.f.sort==='rr')st.f.sort='new';st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
+try{Object.assign(st.f,JSON.parse(localStorage.getItem('sc_f')||'{}'));delete st.f.live;Object.assign(st.f,{stop:'lh5',rr:'0',ms:'0'});if(localStorage.getItem('sc_v')!=='8'){Object.assign(st.f,{trend:'0',lvl:'1',rsi:'0',show:'fresh',st:'all'});localStorage.setItem('sc_v','8')}if(st.f.rsi!=='0')st.f.rsi='70';if(st.f.sort==='rr')st.f.sort='new';st.tf=localStorage.getItem('sc_tf')||'5';st.notify=localStorage.getItem('sc_notify')==='1'}catch(e){}
 st.seen=new Map();
 const dps=ref=>ref>=1000?1:ref>=50?2:ref>=1?4:ref>=0.01?5:7;
 const fmt=(v,ref)=>(+v).toFixed(dps(ref||v));
